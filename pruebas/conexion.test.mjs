@@ -12,7 +12,7 @@ function almacen() {
 }
 // Base simulada: responde a las funciones app_* y registra las llamadas.
 function base() {
-  const b = { red: true, llamadas: [], guardadas: new Set(), clave: "ABCD-EFGH-JKLM" };
+  const b = { red: true, llamadas: [], guardadas: new Set(), clave: "ABCDEFGHJKLM" };
   b.fetch = async (url, opc) => {
     if (!b.red) throw new TypeError("Failed to fetch");
     const fn = url.split("/rpc/")[1], a = JSON.parse(opc.body);
@@ -131,4 +131,13 @@ test("los identificadores son UUID válidos y distintos", () => {
   const a = new Set(Array.from({ length: 200 }, () => Conexion.uuid()));
   assert.equal(a.size, 200);
   for (const u of a) assert.match(u, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test("la clave se limpia: comillas, espacios, minúsculas y guiones largos no molestan", async () => {
+  for (const escrita of ["abcd-efgh-jklm", " \"ABCD–EFGH—JKLM\" ", "ABCD EFGH JKLM", "‘abcd‑efgh‑jklm’"]) {
+    const b = base(), c = crear(b);
+    await c.entrar(escrita, "Técnico");
+    assert.equal(b.llamadas[0].a.p_clave, "ABCDEFGHJKLM");
+  }
+  assert.equal(Conexion.limpiarClave("k7mp-q2xr-9wta"), "K7MPQ2XR9WTA");
 });

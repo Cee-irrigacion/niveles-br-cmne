@@ -54,7 +54,8 @@
     /* ---------- Sesión: clave de acceso y nombre ---------- */
     const sesion = () => leer("sesion", null);
     async function entrar(clave, nombre) {
-      const c = String(clave || "").trim();
+      // Sólo letras y números: así no molestan comillas, espacios ni el guion largo que pone el teclado del celular.
+      const c = limpiarClave(clave);
       const r = await rpc("app_entrar", { p_clave: c });
       const s = { clave: c, tipo: r.tipo, etiqueta: r.etiqueta, nombre: String(nombre || "").trim() };
       escribir("sesion", s);
@@ -139,6 +140,9 @@
     return { rpc, sesion, entrar, ponerNombre, salir, copia, actualizar, cola, encolar, quitar, enviar };
   }
 
+  // «k7mp–q2xr 9wta», con comillas o con guiones largos → «K7MPQ2XR9WTA».
+  function limpiarClave(clave) { return String(clave || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+
   // Identificador único para cada carga (lo genera el celular).
   function uuid() {
     const c = raiz.crypto;
@@ -150,7 +154,7 @@
     return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
   }
 
-  const api = { crear, uuid };
+  const api = { crear, uuid, limpiarClave };
   if (typeof module === "object" && module.exports) module.exports = api;
   else raiz.Conexion = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
