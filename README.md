@@ -43,7 +43,7 @@ El nivel que informa el operador es la **distancia de la tapa al agua**, en metr
 - Margen = medido − nivel crítico. En cero o menos, corresponde pedir el plan de contingencia.
 - La app guarda la medida tal como se leyó; todo lo demás se calcula.
 
-Los cortes de «atención» (30 cm antes del crítico) y de «dato viejo» (2 horas con un evento en curso) son provisorios y están en `CONFIG`, al comienzo de `src/logica.js`.
+El corte de «atención» (30 cm antes del crítico) es provisorio. «Dato viejo»: más de 2 horas con un evento en curso, más de 8 sin evento. Con un plan en marcha, la app indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico (criterio de DIRCAS, 02/12/2026). Todo eso está en `CONFIG`, al comienzo de `src/logica.js`.
 
 ## Base de datos
 

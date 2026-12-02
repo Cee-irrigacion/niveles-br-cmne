@@ -284,7 +284,7 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
       <ul>
         <li>El número de cada boca es la distancia de la tapa al agua, medida con cinta por personal de AySAM. Cuanto más chico, más alta está el agua.</li>
         <li>Niveles críticos: AySAM, nota EI-8095-2026. Planes A y B: Resolución 1328/26 del DGI.</li>
-        <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso.</li>
+        <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso, o más de 8 horas sin evento. Con un plan en marcha, se indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico.</li>
         <li>«Llegaría al crítico en…» es una proyección con las dos últimas mediciones. No es una medición ni un pronóstico.</li>
         <li id="pie-modo">Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
       </ul>
@@ -496,16 +496,24 @@ function renderTitular(R, t) {
     const peor = vivos.slice().sort((a, b) => a.margenCm - b.margenCm)[0];
     e = "normal"; h = "Niveles normales"; p = "La más alta es " + nom(peor) + ", a " + peor.margenCm + " cm del crítico.";
   }
-  const P = L.estadoPlanes(novedades(), t);
+  // Los planes se cuentan dentro del evento que se está viendo: lo de una tormenta anterior no arrastra.
+  const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
   const hd = t0 => t0 == null ? "" : fHora(t0) + (fDia(t0) !== fDia(t) ? " del " + fDia(t0) : "");
-  const txA = { inactivo: "sin activar", activo: '<span class="on">En marcha desde las ' + hd(P.A.desde) + "</span>", finalizado: "terminó a las " + hd(P.A.desde) }[P.A.estado];
+  // Con el plan en marcha: si las bocas del plan ya se recuperaron, a qué hora corresponde cortar (1 h después).
+  const corte = (plan, P0) => {
+    if (P0.estado !== "activo") return "";
+    const r = L.recuperacion(MON.filter(b => b.plan === plan), mediciones(), t);
+    if (!r || r.tRecupera < P0.desde) return "";
+    return t >= r.tCorte ? ". Nivel recuperado a las " + hd(r.tRecupera) + ": <b>corresponde cortar desde las " + hd(r.tCorte) + "</b>. Si ya se cortó, cargá el fin." : ". Nivel recuperado a las " + hd(r.tRecupera) + ": se puede cortar a las " + hd(r.tCorte) + ".";
+  };
+  const txA = { inactivo: "sin activar", activo: '<span class="on">En marcha desde las ' + hd(P.A.desde) + "</span>" + corte("A", P.A), finalizado: "terminó a las " + hd(P.A.desde) }[P.A.estado];
   const cau = P.B.caudal != null ? ", " + fNum(P.B.caudal) + " l/s" + (P.B.rpm != null ? " a " + fNum(P.B.rpm) + " rpm" : "") : "";
   const txB = {
     inactivo: "sin activar",
     pedido: '<span class="on">Autorización pedida a las ' + hd(P.B.desde) + "</span>" + cau + ". Sin respuesta cargada.",
     autorizado: "autorizado a las " + hd(P.B.desde) + cau + ". Motobomba todavía sin encender.",
     rechazado: "pedido rechazado a las " + hd(P.B.desde),
-    activo: '<span class="on">Motobomba encendida desde las ' + hd(P.B.desde) + "</span>" + cau,
+    activo: '<span class="on">Motobomba encendida desde las ' + hd(P.B.desde) + "</span>" + cau + corte("B", P.B),
     finalizado: "motobomba apagada a las " + hd(P.B.desde),
   }[P.B.estado];
   let pie = "";

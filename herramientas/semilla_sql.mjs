@@ -66,7 +66,7 @@ const nov = S.novedades.map((n, i) => "  (" + [
 const historico = [
   "-- " + ev.nombre + ": mediciones y novedades informadas por AySAM en el grupo de WhatsApp.",
   "-- Generado el " + new Date().toISOString().slice(0, 10) + " con herramientas/semilla_sql.mjs. No editar a mano.",
-  "-- El evento queda CERRADO una hora después del último registro (supuesto: corregir si siguió).",
+  "-- El evento cierra a las " + new Date(fin).toLocaleString("es-AR", { timeZone: "America/Argentina/Mendoza", hour12: false }) + (ev.fin ? " (fin del Plan A)." : " (supuesto: una hora después del último registro)."),
   "-- Correr después de 02_bocas.sql.",
   "do $$",
   "declare ev integer;",
@@ -77,6 +77,8 @@ const historico = [
   "    values (" + nombre + ", " + hora(ev.inicio) + ", " + hora(fin) + ", 'Cargado desde los mensajes del grupo de WhatsApp y la planilla de DIRCAS.')",
   "    returning id into ev;",
   "  end if;",
+  "  -- Si el evento ya estaba, se le actualiza el cierre.",
+  "  update eventos set fin = " + hora(fin) + " where id = ev and fin is distinct from " + hora(fin) + ";",
   "",
   "  insert into mediciones (cliente_id, br, medido_en, distancia_m, desbordando, observacion, origen, cargado_por, evento_id)",
   "  select v.*, ev from (values",

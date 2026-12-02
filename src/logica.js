@@ -11,7 +11,8 @@
   const CONFIG = {
     ATENCION_M: 0.30,          // SUPUESTO: «atención» cuando faltan 30 cm o menos para el crítico
     VIEJO_H_EVENTO: 2,         // SUPUESTO: con un evento abierto, un dato de más de 2 h es «viejo»
-    VIEJO_H_NORMAL: 24,        // SUPUESTO: sin evento, de más de 24 h
+    VIEJO_H_NORMAL: 8,         // sin evento, de más de 8 h (DIRCAS, 02/12/2026: la tormenta del 01/12 fueron 4 h de bombeo)
+    FIN_PLAN_MIN: 60,          // el bombeo se corta 1 h después de que el nivel se recupera (DIRCAS, 02/12/2026)
     VEL_INTERVALO_MAX_MIN: 120,// la velocidad sólo se calcula entre mediciones separadas hasta 2 h
     ESTABLE_CM_MIN: 0.05,      // por debajo de esto se informa «estable»
     SALTO_AVISO_M: 1.0,        // aviso si cambia más de 1 m respecto de la anterior (hasta 3 h antes)
@@ -127,6 +128,28 @@
     return { A, B };
   }
 
+  /* Cuándo se recuperó el nivel en las bocas de un plan: la primera vez, después del último
+     momento en que alguna estuvo en el crítico o desbordando, en que TODAS volvieron a tener
+     una medición por encima del crítico. El bombeo se corta FIN_PLAN_MIN después.
+     Devuelve { tCritico, tRecupera, tCorte } o null si nunca llegó al crítico o todavía no se recuperó. */
+  function recuperacion(bocas, mediciones, T) {
+    if (!bocas.length) return null;
+    const nros = new Set(bocas.map((b) => b.br));
+    const crit = Object.fromEntries(bocas.map((b) => [b.br, b.crit]));
+    const ms = mediciones.filter((m) => !m.anulada && m.t <= T && nros.has(m.br));
+    const enCritico = (m) => m.des || margenCm(m.d, crit[m.br]) <= 0;
+    let tCritico = null;
+    ms.forEach((m) => { if (enCritico(m) && (tCritico == null || m.t > tCritico)) tCritico = m.t; });
+    if (tCritico == null) return null;
+    let tRecupera = -Infinity;
+    for (const br of nros) {
+      const despues = ms.filter((m) => m.br === br && m.t > tCritico).map((m) => m.t);
+      if (!despues.length) return null;
+      tRecupera = Math.max(tRecupera, Math.min.apply(null, despues));
+    }
+    return { tCritico, tRecupera, tCorte: tRecupera + CONFIG.FIN_PLAN_MIN * 60000 };
+  }
+
   /* Avisos de carga. nivel "error" impide guardar ese valor (no es un número, es negativo o supera
      la profundidad de la boca); "aviso" sólo pide mirar de nuevo. */
   function validar(d, boca, previa, t, ahora) {
@@ -168,7 +191,7 @@
     return lin.join("\n");
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, validar, mensajeRonda };
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, validar, mensajeRonda };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

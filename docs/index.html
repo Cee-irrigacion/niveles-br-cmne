@@ -295,7 +295,7 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
       <ul>
         <li>El número de cada boca es la distancia de la tapa al agua, medida con cinta por personal de AySAM. Cuanto más chico, más alta está el agua.</li>
         <li>Niveles críticos: AySAM, nota EI-8095-2026. Planes A y B: Resolución 1328/26 del DGI.</li>
-        <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso.</li>
+        <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso, o más de 8 horas sin evento. Con un plan en marcha, se indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico.</li>
         <li>«Llegaría al crítico en…» es una proyección con las dos últimas mediciones. No es una medición ni un pronóstico.</li>
         <li id="pie-modo">Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
       </ul>
@@ -370,7 +370,8 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
   const CONFIG = {
     ATENCION_M: 0.30,          // SUPUESTO: «atención» cuando faltan 30 cm o menos para el crítico
     VIEJO_H_EVENTO: 2,         // SUPUESTO: con un evento abierto, un dato de más de 2 h es «viejo»
-    VIEJO_H_NORMAL: 24,        // SUPUESTO: sin evento, de más de 24 h
+    VIEJO_H_NORMAL: 8,         // sin evento, de más de 8 h (DIRCAS, 02/12/2026: la tormenta del 01/12 fueron 4 h de bombeo)
+    FIN_PLAN_MIN: 60,          // el bombeo se corta 1 h después de que el nivel se recupera (DIRCAS, 02/12/2026)
     VEL_INTERVALO_MAX_MIN: 120,// la velocidad sólo se calcula entre mediciones separadas hasta 2 h
     ESTABLE_CM_MIN: 0.05,      // por debajo de esto se informa «estable»
     SALTO_AVISO_M: 1.0,        // aviso si cambia más de 1 m respecto de la anterior (hasta 3 h antes)
@@ -486,6 +487,28 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
     return { A, B };
   }
 
+  /* Cuándo se recuperó el nivel en las bocas de un plan: la primera vez, después del último
+     momento en que alguna estuvo en el crítico o desbordando, en que TODAS volvieron a tener
+     una medición por encima del crítico. El bombeo se corta FIN_PLAN_MIN después.
+     Devuelve { tCritico, tRecupera, tCorte } o null si nunca llegó al crítico o todavía no se recuperó. */
+  function recuperacion(bocas, mediciones, T) {
+    if (!bocas.length) return null;
+    const nros = new Set(bocas.map((b) => b.br));
+    const crit = Object.fromEntries(bocas.map((b) => [b.br, b.crit]));
+    const ms = mediciones.filter((m) => !m.anulada && m.t <= T && nros.has(m.br));
+    const enCritico = (m) => m.des || margenCm(m.d, crit[m.br]) <= 0;
+    let tCritico = null;
+    ms.forEach((m) => { if (enCritico(m) && (tCritico == null || m.t > tCritico)) tCritico = m.t; });
+    if (tCritico == null) return null;
+    let tRecupera = -Infinity;
+    for (const br of nros) {
+      const despues = ms.filter((m) => m.br === br && m.t > tCritico).map((m) => m.t);
+      if (!despues.length) return null;
+      tRecupera = Math.max(tRecupera, Math.min.apply(null, despues));
+    }
+    return { tCritico, tRecupera, tCorte: tRecupera + CONFIG.FIN_PLAN_MIN * 60000 };
+  }
+
   /* Avisos de carga. nivel "error" impide guardar ese valor (no es un número, es negativo o supera
      la profundidad de la boca); "aviso" sólo pide mirar de nuevo. */
   function validar(d, boca, previa, t, ahora) {
@@ -527,7 +550,7 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
     return lin.join("\n");
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, validar, mensajeRonda };
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, validar, mensajeRonda };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -837,16 +860,24 @@ function renderTitular(R, t) {
     const peor = vivos.slice().sort((a, b) => a.margenCm - b.margenCm)[0];
     e = "normal"; h = "Niveles normales"; p = "La más alta es " + nom(peor) + ", a " + peor.margenCm + " cm del crítico.";
   }
-  const P = L.estadoPlanes(novedades(), t);
+  // Los planes se cuentan dentro del evento que se está viendo: lo de una tormenta anterior no arrastra.
+  const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
   const hd = t0 => t0 == null ? "" : fHora(t0) + (fDia(t0) !== fDia(t) ? " del " + fDia(t0) : "");
-  const txA = { inactivo: "sin activar", activo: '<span class="on">En marcha desde las ' + hd(P.A.desde) + "</span>", finalizado: "terminó a las " + hd(P.A.desde) }[P.A.estado];
+  // Con el plan en marcha: si las bocas del plan ya se recuperaron, a qué hora corresponde cortar (1 h después).
+  const corte = (plan, P0) => {
+    if (P0.estado !== "activo") return "";
+    const r = L.recuperacion(MON.filter(b => b.plan === plan), mediciones(), t);
+    if (!r || r.tRecupera < P0.desde) return "";
+    return t >= r.tCorte ? ". Nivel recuperado a las " + hd(r.tRecupera) + ": <b>corresponde cortar desde las " + hd(r.tCorte) + "</b>. Si ya se cortó, cargá el fin." : ". Nivel recuperado a las " + hd(r.tRecupera) + ": se puede cortar a las " + hd(r.tCorte) + ".";
+  };
+  const txA = { inactivo: "sin activar", activo: '<span class="on">En marcha desde las ' + hd(P.A.desde) + "</span>" + corte("A", P.A), finalizado: "terminó a las " + hd(P.A.desde) }[P.A.estado];
   const cau = P.B.caudal != null ? ", " + fNum(P.B.caudal) + " l/s" + (P.B.rpm != null ? " a " + fNum(P.B.rpm) + " rpm" : "") : "";
   const txB = {
     inactivo: "sin activar",
     pedido: '<span class="on">Autorización pedida a las ' + hd(P.B.desde) + "</span>" + cau + ". Sin respuesta cargada.",
     autorizado: "autorizado a las " + hd(P.B.desde) + cau + ". Motobomba todavía sin encender.",
     rechazado: "pedido rechazado a las " + hd(P.B.desde),
-    activo: '<span class="on">Motobomba encendida desde las ' + hd(P.B.desde) + "</span>" + cau,
+    activo: '<span class="on">Motobomba encendida desde las ' + hd(P.B.desde) + "</span>" + cau + corte("B", P.B),
     finalizado: "motobomba apagada a las " + hd(P.B.desde),
   }[P.B.estado];
   let pie = "";

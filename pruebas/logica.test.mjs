@@ -54,12 +54,13 @@ test("si el agua baja o está en el crítico no hay tiempo de llegada", () => {
   assert.equal(L.resumenBoca(BOCA, [med(0, 1.00), med(30, 1.00)], T0 + 30 * MIN, true).tend, "estable");
 });
 
-test("dato viejo: más de 2 h con evento abierto, más de 24 h sin evento", () => {
+test("dato viejo: más de 2 h con evento abierto, más de 8 h sin evento", () => {
   const m = [med(0, 1.00)];
   assert.equal(L.resumenBoca(BOCA, m, T0 + 119 * MIN, true).viejo, false);
   assert.equal(L.resumenBoca(BOCA, m, T0 + 121 * MIN, true).viejo, true);
   assert.equal(L.resumenBoca(BOCA, m, T0 + 121 * MIN, false).viejo, false);
-  assert.equal(L.resumenBoca(BOCA, m, T0 + 25 * 60 * MIN, false).viejo, true);
+  assert.equal(L.resumenBoca(BOCA, m, T0 + 479 * MIN, false).viejo, false);
+  assert.equal(L.resumenBoca(BOCA, m, T0 + 481 * MIN, false).viejo, true);
 });
 
 test("sin mediciones, una boca queda sin dato", () => {
@@ -124,4 +125,24 @@ test("mensaje para el grupo: formato, llegó / superó el crítico y desborde", 
   assert.ok(des.includes("DESBORDANDO") && des.includes("BR01 DESBORDA. Plan A."));
   const normal = L.mensajeRonda({ dia: 5, mes: 1, anio: 2026, hora: 9, min: 5 }, [{ br: 1, d: 1.80 }], [BOCA]);
   assert.equal(normal.split("\n").length, 4);
+});
+
+test("recuperación: el bombeo se corta 1 h después de que todas las bocas del plan salen del crítico", () => {
+  const A1 = { br: 1, crit: 0.70, plan: "A" }, A2 = { br: 2, crit: 0.80, plan: "A" };
+  const m = (min, br, d, extra) => Object.assign({ t: T0 + min * MIN, br, d, des: false, anulada: false }, extra);
+  const serie = [m(0, 1, 1.20), m(0, 2, 1.30), m(30, 1, 0.65), m(30, 2, 0.90), m(60, 1, 0.75), m(60, 2, 0.78), m(90, 1, 0.90), m(120, 2, 0.95)];
+  // Nunca llegó al crítico: no hay nada que cortar.
+  assert.equal(L.recuperacion([A1, A2], serie, T0 + 20 * MIN), null);
+  // BR 2 sigue en el crítico a los 60 min: todavía no se recuperó.
+  assert.equal(L.recuperacion([A1, A2], serie, T0 + 70 * MIN), null);
+  // A los 90 min BR 1 está bien, pero falta una medición de BR 2 posterior al crítico.
+  assert.equal(L.recuperacion([A1, A2], serie, T0 + 100 * MIN), null);
+  // A los 120 min las dos están por encima: se recuperó a los 120 y se corta a los 180.
+  const r = L.recuperacion([A1, A2], serie, T0 + 130 * MIN);
+  assert.deepEqual([r.tCritico, r.tRecupera, r.tCorte].map((x) => (x - T0) / MIN), [60, 120, 180]);
+  // Si vuelve a subir, cuenta el último cruce.
+  assert.equal(L.recuperacion([A1, A2], serie.concat([m(150, 1, 0.70)]), T0 + 160 * MIN), null);
+  // Lo anulado no cuenta, y un desborde marcado cuenta como crítico.
+  assert.equal(L.recuperacion([A1], [m(0, 1, 0.60, { anulada: true }), m(30, 1, 1.0)], T0 + 40 * MIN), null);
+  assert.equal(L.recuperacion([A1], [m(0, 1, 1.5, { des: true }), m(30, 1, 1.0)], T0 + 40 * MIN).tRecupera, T0 + 30 * MIN);
 });
