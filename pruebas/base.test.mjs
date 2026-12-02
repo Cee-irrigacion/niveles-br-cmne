@@ -1,0 +1,123 @@
+// Pruebas del esquema de la base (base/01_esquema.sql) en un PostgreSQL embebido.
+// Valores de ejemplo, no son mediciones reales.
+// Uso: npm install  →  node --test pruebas/base.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const db = new PGlite({ extensions: { pgcrypto } });
+// Roles que existen en Supabase.
+await db.exec("create role anon nologin; create role authenticated nologin;");
+await db.exec(fs.readFileSync(path.join(RAIZ, "base", "01_esquema.sql"), "utf8"));
+await db.exec(`
+  insert into bocas (br, lon, lat, progresiva_m, profundidad_m, nivel_critico_m, plan, monitoreada) values
+    (1, -68.70, -32.90, 0, 5.00, 0.70, 'A', true),
+    (2, -68.69, -32.90, 100, 4.00, 0.60, 'B', true),
+    (3, -68.68, -32.90, 200, null, null, null, false);`);
+
+let n = 0;
+const uuid = () => "00000000-0000-4000-8000-" + String(++n).padStart(12, "0");
+const uno = async (sql, params = []) => Object.values((await db.query(sql, params)).rows[0])[0];
+const comoAnon = async (sql, params = []) => {
+  await db.exec("set role anon");
+  try { return await uno(sql, params); } finally { await db.exec("reset role"); }
+};
+const falla = async (promesa, texto) => {
+  await assert.rejects(promesa, (e) => { assert.match(e.message, texto); return true; });
+};
+
+const CARGA = await uno("select crear_clave('carga', 'Cuadrilla de prueba')");
+const VISOR = await uno("select crear_clave('visor', 'Visor de prueba')");
+const ADMIN = await uno("select crear_clave('admin', 'Admin de prueba')");
+const ronda = (items, t = "now()") => comoAnon(
+  `select app_cargar_ronda($1, 'Técnico Uno', ${t}, $2::jsonb)`, [CARGA, JSON.stringify(items)]);
+
+test("las claves se generan legibles y sólo se guarda el hash", async () => {
+  assert.match(CARGA, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  assert.equal(await uno("select count(*)::int from claves where hash like '%' || replace($1, '-', '') || '%'", [CARGA]), 0);
+  assert.deepEqual(await comoAnon("select app_entrar($1)", [CARGA.toLowerCase().replace(/-/g, " ")]), { tipo: "carga", etiqueta: "Cuadrilla de prueba" });
+  await falla(comoAnon("select app_entrar('AAAA-BBBB-CCCC')"), /Clave incorrecta/);
+});
+
+test("desde internet no se leen ni se escriben las tablas", async () => {
+  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla"]) {
+    await falla(comoAnon(`select count(*) from ${t}`), /permission denied/);
+  }
+  await falla(comoAnon("insert into mediciones (cliente_id, br, medido_en, distancia_m, cargado_por) values (gen_random_uuid(), 1, now(), 1, 'x')"), /permission denied/);
+  await falla(comoAnon("select crear_clave('admin', 'intruso')"), /permission denied/);
+  await falla(comoAnon("select cerrar_evento()"), /permission denied/);
+  assert.ok(await comoAnon("select app_latido()"));
+});
+
+test("una ronda se guarda, abre el evento y un reintento no duplica", async () => {
+  const items = [{ cliente_id: uuid(), br: 1, d: 0.85 }, { cliente_id: uuid(), br: 2, d: "0.62", des: true, obs: "agua en la calzada" }];
+  const r1 = await ronda(items);
+  assert.equal(r1.guardadas, 2);
+  const r2 = await ronda(items);
+  assert.deepEqual([r2.guardadas, r2.repetidas], [0, 2]);
+  assert.equal(await uno("select count(*)::int from eventos where fin is null"), 1);
+  assert.equal(await uno("select count(distinct ronda)::int from mediciones"), 1);
+});
+
+test("la carga rechaza lo que no tiene sentido", async () => {
+  await falla(ronda([{ cliente_id: uuid(), br: 1, d: 85 }]), /más que la profundidad.*centímetros/);
+  await falla(ronda([{ cliente_id: uuid(), br: 1, d: -0.1 }]), /negativa/);
+  await falla(ronda([{ cliente_id: uuid(), br: 3, d: 1 }]), /no está entre las bocas/);
+  await falla(ronda([{ cliente_id: uuid(), br: 1, d: 1 }], "now() + interval '1 hour'"), /futuro/);
+  await falla(ronda([]), /No hay mediciones/);
+  await falla(comoAnon("select app_cargar_ronda($1, 'X', now(), '[]'::jsonb)", [CARGA]), /nombre/);
+  await falla(comoAnon("select app_cargar_ronda($1, 'Visor', now(), $2::jsonb)", [VISOR, JSON.stringify([{ cliente_id: uuid(), br: 1, d: 1 }])]), /Clave incorrecta/);
+});
+
+test("app_datos devuelve lo que necesita la app, con los nombres de src/logica.js", async () => {
+  const d = await comoAnon("select app_datos($1)", [VISOR]);
+  assert.equal(d.acceso, "visor");
+  assert.equal(d.bocas.length, 3);
+  assert.deepEqual(Object.keys(d.bocas[0]).sort(), ["br", "cota", "crit", "lat", "lon", "mon", "mslink", "plan", "prof", "prog", "progFuente", "ubic"].sort());
+  const m = d.mediciones.find((x) => x.br === 2);
+  assert.deepEqual([Number(m.d), m.des, m.obs, m.por, m.anulada], [0.62, true, "agua en la calzada", "Técnico Uno", false]);
+  assert.equal(typeof m.t, "number");
+  assert.ok(Math.abs(m.t - d.servidor) < 60000);
+  assert.equal(d.evento.fin, null);
+});
+
+test("novedades: se guardan, se validan y no se duplican", async () => {
+  const nov = { cliente_id: uuid(), tipo: "b_pedido", t: new Date().toISOString(), br: 2, caudal: 197, rpm: 1100, txt: "Se pide el Plan B" };
+  const q = "select app_cargar_novedad($1, 'Técnico Uno', $2::jsonb)";
+  assert.equal((await comoAnon(q, [CARGA, JSON.stringify(nov)])).guardada, true);
+  assert.equal((await comoAnon(q, [CARGA, JSON.stringify(nov)])).guardada, false);
+  await falla(comoAnon(q, [CARGA, JSON.stringify({ ...nov, cliente_id: uuid(), tipo: "inventado" })]), /check/);
+  const d = await comoAnon("select app_datos($1)", [CARGA]);
+  assert.deepEqual([d.novedades[0].tipo, Number(d.novedades[0].caudal), d.novedades[0].rpm], ["b_pedido", 197, 1100]);
+});
+
+test("nada se borra ni se reescribe; anular deja el rastro", async () => {
+  const id = await uno("select id from mediciones where br = 1 order by id limit 1");
+  await falla(db.query("delete from mediciones where id = $1", [id]), /No se borran/);
+  await falla(db.query("update mediciones set distancia_m = 3 where id = $1", [id]), /no se modifica/);
+  // Otra persona con la misma clave no puede anular lo ajeno.
+  await falla(comoAnon("select app_anular($1, 'Técnico Dos', 'medicion', $2, 'error de tipeo')", [CARGA, id]), /No se pudo anular/);
+  await falla(comoAnon("select app_anular($1, 'Técnico Uno', 'medicion', $2, 'x')", [CARGA, id]), /motivo/);
+  assert.deepEqual(await comoAnon("select app_anular($1, 'Técnico Uno', 'medicion', $2, 'error de tipeo')", [CARGA, id]), { anulada: true });
+  await falla(comoAnon("select app_anular($1, 'DIRCAS', 'medicion', $2, 'otra vez')", [ADMIN, id]), /ya estaba anulada/);
+  await falla(db.query("update mediciones set anulada = false where id = $1", [id]), /no se modifica/);
+  const fila = (await db.query("select anulada, anulada_por, anulada_motivo from mediciones where id = $1", [id])).rows[0];
+  assert.deepEqual(fila, { anulada: true, anulada_por: "Técnico Uno", anulada_motivo: "error de tipeo" });
+  assert.equal(await uno("select count(*)::int from planilla where id = $1", [id]), 0);
+});
+
+test("una clave dada de baja deja de servir en el acto", async () => {
+  const id = await uno("select id from claves where tipo = 'visor'");
+  await db.query("select baja_clave($1::smallint)", [id]);
+  await falla(comoAnon("select app_datos($1)", [VISOR]), /Clave incorrecta/);
+});
+
+test("la planilla calcula el Δ como la de DIRCAS", async () => {
+  const r = (await db.query("select boca, nivel_medido_m::float as m, nivel_critico_m::float as c, delta_m::float as delta, observaciones from planilla where boca = 'BR 2'")).rows[0];
+  assert.deepEqual(r, { boca: "BR 2", m: 0.62, c: 0.6, delta: 0.02, observaciones: "Desbordando · agua en la calzada" });
+});

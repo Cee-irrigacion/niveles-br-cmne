@@ -1,0 +1,11 @@
+{
+  "name": "niveles-br-cmne",
+  "private": true,
+  "description": "Niveles en bocas de registro de la Colectora Máxima Noreste",
+  "scripts": {
+    "test": "node --test pruebas/logica.test.mjs pruebas/base.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1"
+  }
+}
