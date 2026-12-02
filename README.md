@@ -11,7 +11,9 @@ Sirve de apoyo al protocolo de contingencias de la colectora (Resolución 1328/2
 
 ## Estado
 
-Maqueta navegable (fase 1). **Todavía no hay base de datos:** lo que se carga queda en el navegador de quien prueba. La siguiente fase conecta la carga a una base compartida.
+Fase 2: la app ya lee y escribe en la base (Supabase), con clave de acceso y cola de envíos para cuando no hay señal. Todavía no está publicada para uso en la calle.
+
+El mismo archivo `src/maqueta.html` sirve para dos cosas: la **app real** (`docs/index.html`, que lee todo de la base) y la **maqueta** con los datos de una tormenta (sólo se arma con los datos de trabajo).
 
 ## Qué hay en este repositorio y qué no
 
@@ -20,11 +22,17 @@ Sólo código. **No se publican** las mediciones, el catastro de bocas del opera
 | Archivo | Qué es |
 |---|---|
 | `src/logica.js` | Reglas de cálculo: margen, estado, velocidad, avisos de carga, mensaje para el grupo |
-| `src/maqueta.html` | Pantallas de la maqueta |
+| `src/maqueta.html` | Pantallas (Ver, Cargar y entrada con clave), para la app real y la maqueta |
+| `src/conexion.js` | Conexión con la base: clave, copia de los datos en el celular y cola de envíos sin señal |
+| `conexion.json` | Dirección de la base y su clave **pública** (pensada para ir en el código: la seguridad la dan las funciones con clave) |
+| `docs/index.html` | La app real armada, lista para publicar con GitHub Pages. No lleva datos |
 | `herramientas/extraer_datos.mjs` | Prepara los datos base (bocas, calles, planes) desde el proyecto que los tiene |
-| `herramientas/armar.mjs` | Junta código y datos en una sola página |
+| `herramientas/armar.mjs` | Arma la app real (`docs/index.html`) y, si están los datos, la maqueta |
+| `herramientas/servidor_prueba.mjs` | Imita la base en la PC (PostgreSQL embebido) para probar sin tocar la real; puede simular falta de señal |
 | `pruebas/logica.test.mjs` | Pruebas de las reglas, con valores de ejemplo |
 | `base/01_esquema.sql` | Esquema de la base (tablas, permisos y funciones de la app) |
+| `base/02_capas.sql` | Capas del mapa guardadas en la base, detrás de la clave |
+| `pruebas/conexion.test.mjs` | Pruebas de la conexión y la cola sin señal |
 | `herramientas/semilla_sql.mjs` | Arma el SQL de la carga inicial a partir de los datos de trabajo |
 | `pruebas/base.test.mjs` | Pruebas del esquema en un PostgreSQL embebido |
 
@@ -47,7 +55,7 @@ La base vive en Supabase (PostgreSQL). El esquema está en [`base/01_esquema.sql
 - Si el celular reintenta un envío, no se duplica: cada medición lleva un identificador que genera el propio celular.
 - `app_latido()` no devuelve datos: sirve para que el plan gratuito no pause el proyecto por inactividad.
 
-Instalación en un proyecto nuevo: SQL Editor → pegar `base/01_esquema.sql` → Run. La carga de bocas y del histórico se arma con `herramientas/semilla_sql.mjs` a partir de los datos de trabajo, que no están en el repositorio.
+Instalación en un proyecto nuevo: SQL Editor → pegar `base/01_esquema.sql` → Run, y después `base/02_capas.sql`. La carga de bocas y del histórico se arma con `herramientas/semilla_sql.mjs` a partir de los datos de trabajo, que no están en el repositorio.
 
 ## Pruebas
 
@@ -58,8 +66,10 @@ npm install
 npm test
 ```
 
-`pruebas/logica.test.mjs` prueba las reglas de cálculo. `pruebas/base.test.mjs` instala el esquema en un PostgreSQL embebido (PGlite) y prueba permisos, claves, cargas, reintentos y anulaciones.
+`pruebas/logica.test.mjs` prueba las reglas de cálculo. `pruebas/conexion.test.mjs` prueba la conexión y la cola de envíos. `pruebas/base.test.mjs` instala el esquema en un PostgreSQL embebido (PGlite) y prueba permisos, claves, cargas, reintentos y anulaciones.
 
 ## Privacidad
 
 La app no usa cookies ni analítica y no guarda datos personales más allá del nombre de quien carga una medición.
+
+Para probar la app en la PC sin tocar la base real: `npm run prueba-local` y abrir http://127.0.0.1:8766/app.html (las claves de prueba salen en la consola).

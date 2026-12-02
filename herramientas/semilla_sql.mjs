@@ -100,8 +100,24 @@ const historico = [
 // Las columnas de VALUES llegan como texto o número sin tipo: se tipan las horas y el uuid.
 const tipar = (s) => s.replace(/\('([0-9a-f-]{36})'/g, "('$1'::uuid").replace(/'(\d{4}-\d\d-\d\dT[^']+)'/g, "'$1'::timestamptz");
 
+// --- Capas del mapa (requiere base/02_capas.sql) ---
+const jsonSql = (o) => { const j = JSON.stringify(o); if (j.includes("$j$")) throw new Error("separador en los datos"); return "$j$" + j + "$j$::jsonb"; };
+const capas = [
+  "-- Capas del mapa: calles principales (© OpenStreetMap) y recorridos de los planes.",
+  "-- Generado el " + new Date().toISOString().slice(0, 10) + " con herramientas/semilla_sql.mjs. No editar a mano.",
+  "-- Correr después de base/02_capas.sql.",
+  "insert into capas (nombre, datos, fuente) values",
+  "  ('calles', " + jsonSql(base.calles) + ", " + txt(base.meta.fuente_calles) + "),",
+  "  ('planes', " + jsonSql(base.planes) + ", 'Cloaca Máxima Digital, plan_contingencias_rutas.js')",
+  "on conflict (nombre) do update set datos = excluded.datos, fuente = excluded.fuente, actualizado_en = now();",
+  "",
+  "select nombre, pg_size_pretty(pg_column_size(datos)::bigint) as tamano from capas order by nombre;",
+  "",
+].join("\n");
+
 fs.mkdirSync(path.join(RAIZ, "privado"), { recursive: true });
 fs.writeFileSync(path.join(RAIZ, "privado", "02_bocas.sql"), bocas);
 fs.writeFileSync(path.join(RAIZ, "privado", "03_historico.sql"), tipar(historico));
+fs.writeFileSync(path.join(RAIZ, "privado", "04_capas.sql"), capas);
 console.log("bocas:", base.bocas.length, "| mediciones:", S.mediciones.length, "| novedades:", S.novedades.length,
   "| evento:", ev.nombre, "→ cierra", new Date(fin).toLocaleString("es-AR", { timeZone: "America/Argentina/Mendoza", hour12: false }));

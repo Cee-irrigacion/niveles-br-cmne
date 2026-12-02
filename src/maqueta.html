@@ -51,6 +51,8 @@ button{cursor:pointer}
   margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:46px}
 .cab .org{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--nav-txt-2);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .cab .maq{border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:1px 8px;letter-spacing:.03em;color:var(--nav-txt)}
+.cab .maq.off{border-color:#f0b54a;color:#ffd58a}
+.lista em.mal{color:var(--st-critico)}
 .cab h1{font-size:clamp(23px,6vw,32px);font-weight:650;letter-spacing:-.015em;line-height:1.15;margin:8px 0 4px;text-wrap:balance}
 .cab p{margin:0;color:var(--nav-txt-2);font-size:14px}
 
@@ -208,13 +210,26 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 
 <header class="cab">
   <div class="wrap">
-    <div class="org"><span>Departamento General de Irrigación · DIRCAS</span><span class="maq">Maqueta</span></div>
+    <div class="org"><span>Departamento General de Irrigación · DIRCAS</span><span class="maq" id="modo">Maqueta</span></div>
     <h1>Niveles en bocas de registro</h1>
     <p>Colectora Máxima Noreste · calle 2 de Mayo, Los Corralitos, Guaymallén</p>
   </div>
 </header>
 
 <main class="wrap">
+  <!-- ======================= ENTRADA (sólo en la app real) ======================= -->
+  <section class="card" id="entrada" hidden>
+    <h2>Entrar</h2>
+    <p class="baj">Poné la clave que te pasó DIRCAS. Se pide una sola vez: el celular la recuerda.</p>
+    <form id="f-entrada" novalidate>
+      <label class="campo-l" for="e-clave">Clave<input id="e-clave" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>
+      <label class="campo-l" for="e-nombre" style="margin-top:10px">Tu nombre (si vas a cargar mediciones)<input id="e-nombre" type="text" autocomplete="name" placeholder="Nombre y apellido"></label>
+      <p class="error-form" id="e-error" hidden></p>
+      <button type="submit" class="btn pri gra" style="margin-top:10px">Entrar</button>
+    </form>
+  </section>
+  <p class="aviso" id="cargando" hidden>Cargando los datos…</p>
+
   <!-- ======================= VER ======================= -->
   <div class="vista" id="v-ver">
     <section class="titular" id="titular" aria-live="polite"></section>
@@ -271,14 +286,15 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
         <li>Niveles críticos: AySAM, nota EI-8095-2026. Planes A y B: Resolución 1328/26 del DGI.</li>
         <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso.</li>
         <li>«Llegaría al crítico en…» es una proyección con las dos últimas mediciones. No es una medición ni un pronóstico.</li>
-        <li>Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
+        <li id="pie-modo">Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
       </ul>
+      <div class="fila-btn" id="pie-salir" hidden style="margin-top:10px"><button type="button" class="btn chi" id="salir">Salir (cambiar de clave o de persona)</button></div>
     </footer>
   </div>
 
   <!-- ======================= CARGAR ======================= -->
   <div class="vista" id="v-cargar" hidden>
-    <div class="aviso repaso" style="margin-top:14px">Maqueta: lo que cargues acá queda guardado sólo en este celular, para probar cómo se siente. En la versión real va a la base y lo ven todos.</div>
+    <div class="aviso repaso" id="aviso-cargar" style="margin-top:14px">Maqueta: lo que cargues acá queda guardado sólo en este celular, para probar cómo se siente. En la versión real va a la base y lo ven todos.</div>
 
     <section class="card" id="c-ronda">
       <h2>Ronda de medición</h2>
@@ -315,7 +331,7 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 
     <section class="card" id="c-mias">
       <h2>Lo que cargaste en este celular</h2>
-      <p class="baj">Nada se borra: una carga equivocada se anula y queda tachada.</p>
+      <p class="baj" id="mias-baj">Nada se borra: una carga equivocada se anula y queda tachada.</p>
       <ul class="lista" id="mias"></ul>
       <div class="fila-btn" style="margin-top:10px"><button type="button" class="btn pel" id="borrar-pruebas">Borrar todas mis pruebas</button></div>
     </section>
@@ -332,12 +348,19 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 <script>
 /*__LOGICA__*/
 /*__SEMILLA__*/
-const DATOS = /*__DATOS__*/null;
+/*__CONEXION_JS__*/
+// Maqueta: DATOS_FIJOS trae bocas, calles y planes, y Semilla las mediciones.
+// App real: CONEXION trae la dirección de la base y todo se lee de ahí.
+const DATOS_FIJOS = /*__DATOS__*/null;
+const CONEXION = /*__CONEXION__*/null;
 
 (function () {
 "use strict";
-const L = Logica, S = Semilla;
-const BOCAS = DATOS.bocas, MON = BOCAS.filter(b => b.mon);
+const L = Logica, REAL = !!CONEXION;
+let S = REAL ? { mediciones: [], novedades: [], evento: null } : Semilla;
+let DATOS = null, BOCAS = [], MON = [], PA = null, PB = null;
+function aplicarDatos(d) { DATOS = d; BOCAS = d.bocas; MON = BOCAS.filter(b => b.mon); PA = d.planes.A; PB = d.planes.B; }
+if (!REAL) aplicarDatos(DATOS_FIJOS);
 const CLAVE = "niveles_br_cmne_maqueta_v1";
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -348,8 +371,40 @@ const dos = n => String(n).padStart(2, "0");
 let propias = { med: [], nov: [], nombre: "" };
 try { const g = JSON.parse(localStorage.getItem(CLAVE) || "null"); if (g && Array.isArray(g.med) && Array.isArray(g.nov)) propias = Object.assign(propias, g); } catch (e) {}
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(propias)); } catch (e) {} };
-const mediciones = () => S.mediciones.concat(propias.med);
-const novedades = () => S.novedades.concat(propias.nov);
+const mediciones = () => S.mediciones.concat(REAL ? colaMed() : propias.med);
+const novedades = () => S.novedades.concat(REAL ? colaNov() : propias.nov);
+
+/* ---------- Conexión con la base (sólo en la app real) ---------- */
+const con = REAL ? Conexion.crear({ url: CONEXION.url, clavePublica: CONEXION.clavePublica, almacen: (() => { try { return window.localStorage; } catch (e) { return null; } })() || { getItem: () => null, setItem() {}, removeItem() {} }, fetch: (u, o) => fetch(u, o) }) : null;
+const nombreSesion = () => (con && con.sesion() && con.sesion().nombre) || "";
+// Lo que está en la cola del celular se muestra junto con lo de la base, marcado como pendiente.
+function colaMed() {
+  const out = [];
+  con.cola().forEach(it => { if (it.tipo !== "ronda") return; const t = Date.parse(it.args.p_medido_en);
+    it.args.p_items.forEach(x => out.push({ id: "cola-" + x.cliente_id, t, br: x.br, d: x.d, des: !!x.des, obs: x.obs || "", por: it.args.p_por + (it.estado === "rechazado" ? " (rechazada: " + it.error + ")" : " (pendiente de envío)"), origen: "cola", anulada: it.estado === "rechazado", cola: it })); });
+  return out;
+}
+function colaNov() {
+  return con.cola().filter(it => it.tipo === "novedad").map(it => { const n = it.args.p_n;
+    return { id: "cola-" + n.cliente_id, t: Date.parse(n.t), tipo: n.tipo, br: n.br, caudal: n.caudal, rpm: n.rpm, vol: n.vol, txt: it.texto || n.txt || "", por: it.args.p_por + (it.estado === "rechazado" ? " (rechazada: " + it.error + ")" : " (pendiente de envío)"), origen: "cola", anulada: it.estado === "rechazado", cola: it }; });
+}
+// Pasa lo que devolvió la base al formato que usa la pantalla.
+function aplicarServidor(r) {
+  const d = r.datos, c = r.capas || {};
+  const n = v => v == null ? null : Number(v);
+  aplicarDatos({
+    bocas: d.bocas.map(b => Object.assign({}, b, { lon: n(b.lon), lat: n(b.lat), prog: n(b.prog), prof: n(b.prof), cota: n(b.cota), crit: n(b.crit) })),
+    calles: c.calles || [], planes: c.planes || { A: { ruta: [], ramo12: [], oltra: null, toma: null }, B: { motobomba: null } },
+  });
+  // Cada texto de novedad empieza por el tipo, igual que en la maqueta.
+  const rot = Object.fromEntries(TIPOS.map(x => [x[0], x[1]]));
+  S = {
+    mediciones: d.mediciones.map(m => ({ id: m.id, t: m.t, br: m.br, d: Number(m.d), des: m.des, obs: m.obs, por: m.por, origen: m.origen, anulada: m.anulada, motivo: m.motivo, ronda: m.ronda })),
+    novedades: d.novedades.map(x => ({ id: x.id, t: x.t, tipo: x.tipo, br: x.br, caudal: n(x.caudal), rpm: n(x.rpm), vol: n(x.vol),
+      txt: x.origen === "historico" ? x.txt : (rot[x.tipo] || "Novedad") + "." + (x.txt ? " " + x.txt : ""), por: x.por, origen: x.origen, anulada: x.anulada })),
+    evento: d.evento ? { nombre: d.evento.nombre, inicio: d.evento.inicio, fin: d.evento.fin } : null,
+  };
+}
 
 /* ---------- Fechas: siempre hora de Mendoza ---------- */
 const TZ = "America/Argentina/Mendoza";
@@ -386,13 +441,13 @@ const ICO = {
 const pill = (e, txt) => '<span class="pill e-' + e + '">' + ICO[e] + esc(txt || L.ROTULO[e]) + "</span>";
 
 /* ---------- Estado de la pantalla ---------- */
-const est = { vista: "ver", momento: "fin", sel: null, rango: 3, preset: "todas" };
+const est = { vista: "ver", momento: REAL ? "ahora" : "fin", sel: null, rango: 3, preset: "todas" };
 function finRegistro() {
   const ts = mediciones().filter(m => !m.anulada).map(m => m.t).concat(novedades().filter(n => !n.anulada).map(n => n.t));
-  return Math.max.apply(null, ts);
+  return ts.length ? Math.max.apply(null, ts) : Date.now();
 }
 const T = () => est.momento === "ahora" ? Date.now() : est.momento === "fin" ? finRegistro() : est.momento;
-const eventoAbierto = t => t >= S.evento.inicio && (S.evento.fin == null || t <= S.evento.fin);
+const eventoAbierto = t => !!S.evento && t >= S.evento.inicio && (S.evento.fin == null || t <= S.evento.fin);
 const resumenes = t => MON.map(b => L.resumenBoca(b, mediciones(), t, eventoAbierto(t)));
 const estVisible = r => !r.ultima ? "sindato" : r.viejo ? "sindato" : r.estado;
 
@@ -606,7 +661,6 @@ function renderFicha(R, t) {
 const LAT0 = -32.89, LON0 = -68.68, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KY = 110574;
 const mx = lon => (lon - LON0) * KX, my = lat => -(lat - LAT0) * KY;
 const mapa = { cx: 0, cy: 0, mpp: null, W: 340, H: 300 };
-const PA = DATOS.planes.A, PB = DATOS.planes.B;
 function encuadrar(preset) {
   const pt = b => [b.lon, b.lat];
   let pts;
@@ -850,14 +904,43 @@ $("#f-ronda").addEventListener("submit", ev => {
   MON.forEach(b => { const r = revisar(b); if (r.err) malo = malo || $("#in-" + b.br); else if (r.d != null) items.push({ br: b.br, d: r.d, des: r.des, obs: $("#obs-" + b.br).value.trim() }); else if (r.des) items.push({ br: b.br, d: 0, des: true, obs: $("#obs-" + b.br).value.trim() }); });
   if (malo) return fallo("Hay un valor que no se puede guardar. Corregilo o borralo.", malo);
   if (!items.length) return fallo("Cargá al menos una boca.", $("#in-" + MON[0].br));
-  if (items.some(it => propias.med.some(m => !m.anulada && m.br === it.br && m.t === t))) return fallo("Ya cargaste esa boca para esa misma hora. Cambiá la hora o anulá la carga anterior.");
-  propias.nombre = nombre;
-  items.forEach(it => propias.med.push({ id: "p" + t + "-" + it.br + "-" + Date.now(), t, br: it.br, d: it.d, des: it.des, obs: it.obs, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false, cargado: Date.now() }));
-  guardar();
+  const tMin = Math.floor(t / 60000) * 60000;
+  if (items.some(it => mediciones().some(m => !m.anulada && m.br === it.br && Math.floor(m.t / 60000) * 60000 === tMin))) return fallo("Ya hay una medición de esa boca a esa misma hora. Cambiá la hora o anulá la carga anterior.");
   const txt = L.mensajeRonda(partes(t), items, MON);
   const cuerpo = '<ul class="lista">' + items.map(it => { const b = MON.find(x => x.br === it.br), e = L.estado(it.d, b.crit, it.des); return "<li><span><b>BR " + it.br + '</b> · <span class="num">' + L.fmtM(it.d) + " m</span></span>" + pill(e) + "</li>"; }).join("") + "</ul>";
-  mostrarListo("Ronda guardada · " + fHora(t), cuerpo, txt, Math.abs(Date.now() - t) < 10 * 60000 ? "ahora" : t);
+  const alVisor = Math.abs(Date.now() - t) < 10 * 60000 ? "ahora" : t;
+  if (!REAL) {
+    propias.nombre = nombre;
+    items.forEach(it => propias.med.push({ id: "p" + t + "-" + it.br + "-" + Date.now(), t, br: it.br, d: it.d, des: it.des, obs: it.obs, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false, cargado: Date.now() }));
+    guardar();
+    mostrarListo("Ronda guardada · " + fHora(t), cuerpo, txt, alVisor);
+    return;
+  }
+  con.ponerNombre(nombre);
+  const id = con.encolar({ tipo: "ronda", args: { p_por: nombre, p_medido_en: new Date(t).toISOString(), p_items: items.map(it => ({ cliente_id: Conexion.uuid(), br: it.br, d: it.d, des: it.des, obs: it.obs })) } });
+  enviarYMostrar(id, "Ronda", t, cuerpo, txt, alVisor);
 });
+
+// Intenta mandar lo que está en la cola y muestra cómo quedó lo recién cargado.
+async function enviarYMostrar(id, que, t, cuerpo, txt, alVisor) {
+  const boton = $("#v-cargar").querySelectorAll("button[type=submit]");
+  boton.forEach(b => b.disabled = true);
+  let r;
+  try { r = await con.enviar(); } finally { boton.forEach(b => b.disabled = false); }
+  const queda = con.cola().find(x => x.idCola === id);
+  let titulo, nota;
+  if (!queda) { titulo = que + " enviada · " + fHora(t); nota = '<p class="corte">Ya está en la base: la ven todos.</p>'; }
+  else if (queda.estado === "rechazado") {
+    titulo = que + " NO guardada";
+    nota = '<p class="error-form">La base la rechazó: ' + esc(queda.error) + " Corregí y cargala de nuevo. No mandes el mensaje al grupo con estos valores.</p>";
+  } else {
+    titulo = que + " guardada en el celular · " + fHora(t);
+    nota = '<p class="aviso">' + (r.clave ? "La clave dejó de valer: avisá a DIRCAS. " : "Sin señal en este momento. ") + "Queda guardada en el celular y se envía sola cuando vuelva la conexión. Podés mandar igual el mensaje al grupo.</p>";
+  }
+  mostrarListo(titulo, cuerpo + nota, txt, alVisor);
+  estadoConexion(r);
+  if (!queda) refrescar();
+}
 
 function camposNovedad() {
   const tp = TIPOS.find(x => x[0] === $("#n-tipo").value) || TIPOS[0];
@@ -867,26 +950,34 @@ $("#n-tipo").addEventListener("change", camposNovedad);
 $("#f-nov").addEventListener("submit", ev => {
   ev.preventDefault();
   const errEl = $("#n-error"); errEl.hidden = true;
-  const nombre = $("#r-nombre").value.trim() || propias.nombre;
+  const nombre = $("#r-nombre").value.trim() || (REAL ? nombreSesion() : propias.nombre);
   if (!nombre) { errEl.textContent = "Falta tu nombre (arriba, en la ronda)."; errEl.hidden = false; $("#r-nombre").focus(); return; }
   const tp = TIPOS.find(x => x[0] === $("#n-tipo").value), t = deInput($("#n-hora").value) ?? Date.now();
   const num = (id, lab) => { const el = $(id); if (el.closest("label").hidden) return null; const v = L.parseNumero(el.value); if (v != null && (!isFinite(v) || v < 0)) throw new Error(lab + ": no es un número válido."); return v; };
   let caudal, rpm, vol;
   try { caudal = num("#n-caudal", "Caudal"); rpm = num("#n-rpm", "Vueltas del motor"); vol = num("#n-vol", "Volumen"); } catch (e) { errEl.textContent = e.message; errEl.hidden = false; return; }
   const det = $("#n-txt").value.trim(), txtNov = tp[1] + "." + (det ? " " + det : "");
-  propias.nombre = nombre;
-  const n = { id: "pn" + Date.now(), t, tipo: tp[0], txt: txtNov, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false };
-  if (caudal != null) n.caudal = caudal; if (rpm != null) n.rpm = rpm; if (vol != null) n.vol = vol;
-  propias.nov.push(n); guardar();
+  if (t > Date.now() + 10 * 60000) { errEl.textContent = "La hora está en el futuro."; errEl.hidden = false; return; }
+  if (!REAL) {
+    propias.nombre = nombre;
+    const n = { id: "pn" + Date.now(), t, tipo: tp[0], txt: txtNov, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false };
+    if (caudal != null) n.caudal = caudal; if (rpm != null) n.rpm = rpm; if (vol != null) n.vol = vol;
+    propias.nov.push(n); guardar();
+  }
   const p = partes(t), extra = [];
   if (caudal != null) extra.push("Caudal " + fNum(caudal) + " l/s" + (rpm != null ? " a " + fNum(rpm) + " rpm" : "")); else if (rpm != null) extra.push(fNum(rpm) + " rpm");
   if (vol != null) extra.push("Volumen acumulado " + fNum(vol) + " m³");
   const msg = dos(p.dia) + "/" + dos(p.mes) + "/" + p.anio + "\n" + dos(p.hora) + ":" + dos(p.min) + "h\n\n" + tp[1] + "." + (extra.length ? "\n" + extra.join(". ") + "." : "") + (det ? "\n" + det : "");
   $("#f-nov").reset(); camposNovedad();
-  mostrarListo("Novedad guardada · " + fHora(t), "", msg, Math.abs(Date.now() - t) < 10 * 60000 ? "ahora" : "fin");
+  const alVisor = Math.abs(Date.now() - t) < 10 * 60000 ? "ahora" : "fin";
+  if (!REAL) { mostrarListo("Novedad guardada · " + fHora(t), "", msg, alVisor); return; }
+  con.ponerNombre(nombre);
+  const id = con.encolar({ tipo: "novedad", texto: txtNov, args: { p_por: nombre, p_n: { cliente_id: Conexion.uuid(), tipo: tp[0], t: new Date(t).toISOString(), caudal, rpm, vol, txt: det || null } } });
+  enviarYMostrar(id, "Novedad", t, "", msg, alVisor);
 });
 
 function renderMias() {
+  if (REAL) return renderMiasReal();
   const it = [];
   const rondas = {}; propias.med.forEach(m => { (rondas[m.t] = rondas[m.t] || []).push(m); });
   Object.keys(rondas).forEach(t => { const ms = rondas[t]; it.push({ t: +t, k: "r" + t, anul: ms.every(m => m.anulada), txt: "Ronda " + fDiaHora(+t) + " · " + ms.map(m => "BR " + m.br + ": " + L.fmtM(m.d)).join(" · ") }); });
@@ -895,13 +986,54 @@ function renderMias() {
   $("#mias").innerHTML = it.map(x => '<li class="' + (x.anul ? "anul" : "") + '"><span>' + esc(x.txt) + "</span>" + (x.anul ? "<em>anulada</em>" : '<button type="button" class="btn chi" data-anular="' + esc(x.k) + '">Anular</button>') + "</li>").join("") || "<li><span>Todavía no cargaste nada.</span></li>";
   $("#borrar-pruebas").hidden = !it.length; $("#borrar-pruebas").textContent = "Borrar todas mis pruebas"; delete $("#borrar-pruebas").dataset.paso;
 }
-$("#mias").addEventListener("click", ev => {
+// App real: lo que está en la cola del celular y lo que esta persona cargó en las últimas 24 h.
+function renderMiasReal() {
+  const nombre = nombreSesion(), desde = Date.now() - 24 * 3600000, cola = con.cola(), it = [];
+  const anulando = new Set(cola.filter(x => x.tipo === "anular" && x.estado === "pendiente").map(x => x.args.p_que + x.args.p_id));
+  cola.forEach(x => {
+    if (x.tipo === "anular") return;
+    const txt = x.tipo === "ronda" ? "Ronda " + fDiaHora(Date.parse(x.args.p_medido_en)) + " · " + x.args.p_items.map(m => "BR " + m.br + ": " + L.fmtM(m.d)).join(" · ") : "Novedad " + fDiaHora(Date.parse(x.args.p_n.t)) + " · " + (x.texto || "");
+    const estado = x.estado === "rechazado" ? '<em class="mal">Rechazada: ' + esc(x.error) + "</em>" : "<em>Sin enviar todavía</em>";
+    it.push({ t: Date.parse(x.tipo === "ronda" ? x.args.p_medido_en : x.args.p_n.t), h: "<li><span>" + esc(txt) + "<br>" + estado + '</span><button type="button" class="btn chi" data-quitar="' + esc(x.idCola) + '">' + (x.estado === "rechazado" ? "Quitar" : "No enviar") + "</button></li>" });
+  });
+  const rondas = {};
+  S.mediciones.forEach(m => { if (m.origen !== "manual" || m.por !== nombre || m.t < desde) return; const k = m.ronda || "t" + m.t; (rondas[k] = rondas[k] || []).push(m); });
+  Object.values(rondas).forEach(ms => {
+    const anul = ms.every(m => m.anulada), pend = ms.some(m => anulando.has("medicion" + m.id));
+    const txt = "Ronda " + fDiaHora(ms[0].t) + " · " + ms.map(m => "BR " + m.br + ": " + L.fmtM(m.d)).join(" · ");
+    it.push({ t: ms[0].t, h: '<li class="' + (anul ? "anul" : "") + '"><span>' + esc(txt) + "</span>" + (anul ? "<em>anulada</em>" : pend ? "<em>anulación sin enviar</em>" : '<button type="button" class="btn chi" data-anular="m:' + ms.filter(m => !m.anulada).map(m => m.id).join(",") + '">Anular</button>') + "</li>" });
+  });
+  S.novedades.forEach(n => {
+    if (n.origen !== "manual" || n.por !== nombre || n.t < desde) return;
+    const pend = anulando.has("novedad" + n.id);
+    it.push({ t: n.t, h: '<li class="' + (n.anulada ? "anul" : "") + '"><span>' + esc("Novedad " + fDiaHora(n.t) + " · " + n.txt) + "</span>" + (n.anulada ? "<em>anulada</em>" : pend ? "<em>anulación sin enviar</em>" : '<button type="button" class="btn chi" data-anular="n:' + n.id + '">Anular</button>') + "</li>" });
+  });
+  it.sort((a, b) => b.t - a.t);
+  $("#mias").innerHTML = it.map(x => x.h).join("") || "<li><span>No cargaste nada en las últimas 24 horas.</span></li>";
+  $("#borrar-pruebas").hidden = true;
+}
+$("#mias").addEventListener("click", async ev => {
+  const q = ev.target.closest("[data-quitar]");
+  if (q) {
+    if (!q.dataset.paso) { q.dataset.paso = "1"; q.textContent = "Confirmar"; q.classList.add("pel"); return; }
+    con.quitar(q.dataset.quitar); renderMias(); estadoConexion(); if (est.vista === "ver") renderVer(); return;
+  }
   const b = ev.target.closest("[data-anular]"); if (!b) return;
   if (!b.dataset.paso) { b.dataset.paso = "1"; b.textContent = "Confirmar"; b.classList.add("pel"); return; }
   const k = b.dataset.anular;
-  if (k[0] === "r") propias.med.forEach(m => { if (String(m.t) === k.slice(1)) { m.anulada = true; m.motivo = "anulada desde la maqueta"; } });
-  else propias.nov.forEach(n => { if ("n" + n.id === k) n.anulada = true; });
-  guardar(); renderMias();
+  if (!REAL) {
+    if (k[0] === "r") propias.med.forEach(m => { if (String(m.t) === k.slice(1)) { m.anulada = true; m.motivo = "anulada desde la maqueta"; } });
+    else propias.nov.forEach(n => { if ("n" + n.id === k) n.anulada = true; });
+    guardar(); renderMias(); return;
+  }
+  const que = k[0] === "m" ? "medicion" : "novedad", ids = k.slice(2).split(",").map(Number);
+  const enCola = ids.map(id => con.encolar({ tipo: "anular", args: { p_por: nombreSesion(), p_que: que, p_id: id, p_motivo: "Anulada desde el celular por quien la cargó." } }));
+  b.disabled = true; b.textContent = "Anulando…";
+  const r = await con.enviar();
+  const rech = con.cola().filter(x => enCola.includes(x.idCola) && x.estado === "rechazado");
+  rech.forEach(x => con.quitar(x.idCola));
+  $("#mias-baj").innerHTML = rech.length ? '<span class="error-form">No se pudo anular: ' + esc(rech[0].error) + " Pedíselo a DIRCAS.</span>" : esc(TXT_MIAS);
+  estadoConexion(r); await refrescar(); renderMias();
 });
 $("#borrar-pruebas").addEventListener("click", ev => {
   const b = ev.currentTarget;
@@ -911,7 +1043,7 @@ $("#borrar-pruebas").addEventListener("click", ev => {
 
 function iniciarCargar() {
   $("#n-tipo").innerHTML = TIPOS.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + "</option>").join("");
-  $("#r-nombre").value = propias.nombre || ""; $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now());
+  $("#r-nombre").value = (REAL ? nombreSesion() : propias.nombre) || ""; $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now());
   camposNovedad(); renderFilas(); renderMias();
 }
 
@@ -926,7 +1058,93 @@ function irA(v) {
 $("#b-ver").addEventListener("click", () => irA("ver"));
 $("#b-cargar").addEventListener("click", () => irA("cargar"));
 
-iniciarCargar(); mapaInteraccion(); renderVer();
-setInterval(() => { if (est.vista === "ver" && est.momento === "ahora") renderVer(); }, 60000);
+/* ============================ APP REAL: ENTRADA, DATOS Y CONEXIÓN ============================ */
+const TXT_MIAS = "Las últimas 24 horas. Nada se borra: una carga equivocada se anula y queda tachada. Lo tuyo lo podés anular hasta 2 horas después de cargarlo.";
+let iniciado = false, enLinea = true, refrescando = null;
+function mostrarPantalla(cual) {
+  $("#entrada").hidden = cual !== "entrada";
+  $("#cargando").hidden = cual !== "cargando";
+  if (cual !== "app") { $("#v-ver").hidden = true; $("#v-cargar").hidden = true; }
+  $(".barra").style.display = cual === "app" ? "" : "none";
+}
+function pedirClave(msg) {
+  mostrarPantalla("entrada");
+  const e = $("#e-error"); e.textContent = msg || ""; e.hidden = !msg;
+  $("#e-nombre").value = nombreSesion();
+  $("#modo").textContent = "Sin entrar";
+}
+function estadoConexion(r) {
+  if (!REAL) return;
+  if (r && (r.red || r.clave)) enLinea = false;
+  const d = con.copia().datos, pend = con.cola().filter(x => x.estado === "pendiente").length;
+  let t = enLinea ? "En línea" : "Sin conexión";
+  if (d && d.recibido) t += " · datos de las " + fHora(d.recibido);
+  if (pend) t += " · " + pend + (pend === 1 ? " carga sin enviar" : " cargas sin enviar");
+  const el = $("#modo"); el.textContent = t; el.classList.toggle("off", !enLinea || pend > 0);
+}
+function arrancarApp() {
+  if (iniciado) { if (est.vista === "ver") renderVer(); else { actualizarAntes(); renderMias(); } return; }
+  iniciado = true;
+  mostrarPantalla("app"); iniciarCargar(); mapaInteraccion(); irA("ver");
+}
+async function refrescar() {
+  if (!REAL || !con.sesion()) return;
+  if (refrescando) return refrescando;
+  refrescando = (async () => {
+    try { await con.enviar(); } catch (e) { /* se reintenta en la próxima vuelta */ }
+    let r;
+    try { r = await con.actualizar(); }
+    catch (e) {
+      if (e.clave) { con.salir(); iniciado = false; pedirClave("La clave ya no sirve. Pedí una nueva a DIRCAS."); return; }
+      r = Object.assign(con.copia(), { enLinea: false, error: e });
+    }
+    enLinea = r.enLinea;
+    if (!r.datos || !r.capas) {
+      if (!iniciado) { mostrarPantalla("cargando"); $("#cargando").textContent = "No se pudo conectar con la base" + (r.error ? " (" + r.error.message + ")" : "") + ". Se vuelve a intentar solo cada minuto."; }
+      estadoConexion(); return;
+    }
+    aplicarServidor(r); arrancarApp(); estadoConexion();
+  })();
+  try { await refrescando; } finally { refrescando = null; }
+}
+function entrarConSesion() {
+  const s = con.sesion();
+  $("#b-cargar").hidden = s.tipo === "visor";
+  const cp = con.copia();
+  if (cp.datos && cp.capas) { aplicarServidor(cp); enLinea = false; arrancarApp(); estadoConexion(); }
+  else { mostrarPantalla("cargando"); $("#cargando").textContent = "Cargando los datos…"; }
+  refrescar();
+}
+$("#f-entrada").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const err = $("#e-error"), b = $("#f-entrada button[type=submit]");
+  err.hidden = true; b.disabled = true; b.textContent = "Comprobando…";
+  try {
+    await con.entrar($("#e-clave").value, $("#e-nombre").value);
+    $("#e-clave").value = ""; entrarConSesion();
+  } catch (e) {
+    err.textContent = e.red ? "No hay conexión con la base. Probá de nuevo cuando tengas señal." : e.clave ? "La clave no es correcta. Revisala o pedila a DIRCAS." : e.message;
+    err.hidden = false;
+  } finally { b.disabled = false; b.textContent = "Entrar"; }
+});
+$("#salir").addEventListener("click", ev => {
+  const b = ev.currentTarget, pend = con.cola().filter(x => x.estado === "pendiente").length;
+  if (!b.dataset.paso) { b.dataset.paso = "1"; b.textContent = pend ? "Hay " + pend + " cargas sin enviar: se mandan cuando alguien vuelva a entrar en este celular. Tocá de nuevo para salir" : "Tocá de nuevo para salir"; b.classList.add("pel"); return; }
+  con.salir(); location.reload();
+});
+
+if (!REAL) {
+  iniciarCargar(); mapaInteraccion(); renderVer();
+  setInterval(() => { if (est.vista === "ver" && est.momento === "ahora") renderVer(); }, 60000);
+} else {
+  $("#aviso-cargar").hidden = true;
+  $("#pie-modo").textContent = "Datos de la base del DGI. La página se actualiza sola cada minuto. Lo que se carga sin señal queda guardado en el celular y se envía cuando vuelve la conexión.";
+  $("#mias-baj").textContent = TXT_MIAS;
+  $("#pie-salir").hidden = false;
+  if (con.sesion()) entrarConSesion(); else pedirClave();
+  setInterval(() => { if (document.visibilityState === "visible") refrescar(); }, 60000);
+  window.addEventListener("online", refrescar);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refrescar(); });
+}
 })();
 </script>

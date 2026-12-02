@@ -1,43 +1,40 @@
-// Arma la maqueta de un solo archivo: mete las reglas, los datos iniciales y los datos base dentro de src/maqueta.html.
+// Arma las páginas a partir de src/maqueta.html, que sirve para los dos modos.
 // Uso: node herramientas/armar.mjs
 // Salidas:
-//   Niveles_BR_CMNE.html  → la página tal como se publica (sin <!doctype>: lo agrega el publicador)
-//   previa/index.html     → copia completa para abrir desde el disco o servir en local
+//   docs/index.html       → la app real (lo que publica GitHub Pages): lee y escribe en la base (conexion.json). No lleva datos.
+//   previa/app.html       → la app real apuntando al servidor de prueba local (herramientas/servidor_prueba.mjs)
+//   Niveles_BR_CMNE.html  → la maqueta con los datos del 30/11 y 01/12 (para el artifact; sin <!doctype>)
+//   previa/index.html     → la maqueta completa, para abrir en local
+// La maqueta sólo se arma si están los datos de trabajo (no están en el repositorio).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const leer = (p) => fs.readFileSync(path.join(RAIZ, p), "utf8");
+const existe = (p) => fs.existsSync(path.join(RAIZ, p));
+const PRUEBA_LOCAL = { url: "http://127.0.0.1:8766", clavePublica: "prueba-local" };
 
-// Los datos no están en el repositorio (ver README): sin ellos no hay nada que armar.
-for (const f of ["src/semilla.js", "datos/datos_base.json"]) {
-  if (!fs.existsSync(path.join(RAIZ, f))) {
-    console.error("Falta " + f + ". Los datos reales no se publican en el repositorio; ver README.md.");
-    process.exit(1);
+function armar(piezas) {
+  let html = leer("src/maqueta.html");
+  for (const [marca, contenido] of Object.entries(piezas)) {
+    if (html.split(marca).length !== 2) throw new Error("la marca " + marca + " tiene que aparecer exactamente una vez");
+    if (contenido.includes("</script")) throw new Error("el contenido de " + marca + " no puede incluir </script");
+    html = html.replace(marca, () => contenido);
   }
+  // Control mínimo: que el script resultante sea JavaScript válido.
+  new Function(html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>")));
+  return html;
 }
-
-let html = leer("src/maqueta.html");
-const piezas = {
-  "/*__LOGICA__*/": leer("src/logica.js"),
-  "/*__SEMILLA__*/": leer("src/semilla.js"),
-  "/*__DATOS__*/null": JSON.stringify(JSON.parse(leer("datos/datos_base.json"))),
-};
-for (const [marca, contenido] of Object.entries(piezas)) {
-  if (html.split(marca).length !== 2) throw new Error("la marca " + marca + " tiene que aparecer exactamente una vez");
-  if (contenido.includes("</script")) throw new Error("el contenido de " + marca + " no puede incluir </script");
-  html = html.replace(marca, () => contenido);
-}
-const salida = path.join(RAIZ, "Niveles_BR_CMNE.html");
-fs.writeFileSync(salida, html);
-
-const completa = [
+const completa = (html, titulo) => [
   "<!doctype html>",
   '<html lang="es">',
   "<head>",
   '<meta charset="utf-8">',
   '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+  '<meta name="theme-color" content="#0A2740">',
+  '<meta name="robots" content="noindex">',
+  "<title>" + titulo + "</title>",
   "<style>[hidden]{display:none!important}img{max-width:100%}</style>",
   "</head>",
   "<body>",
@@ -46,10 +43,32 @@ const completa = [
   "</html>",
   "",
 ].join("\n");
-fs.mkdirSync(path.join(RAIZ, "previa"), { recursive: true });
-fs.writeFileSync(path.join(RAIZ, "previa", "index.html"), completa);
+const escribir = (p, txt) => { fs.mkdirSync(path.dirname(path.join(RAIZ, p)), { recursive: true }); fs.writeFileSync(path.join(RAIZ, p), txt); console.log("armado", p, Buffer.byteLength(txt), "bytes"); };
 
-// Control mínimo: que el script resultante sea JavaScript válido.
-const js = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"));
-new Function(js);
-console.log("armado", salida, fs.statSync(salida).size, "bytes · script válido");
+// --- App real ---
+const real = (conexion) => armar({
+  "/*__LOGICA__*/": leer("src/logica.js"),
+  "/*__SEMILLA__*/": "",
+  "/*__CONEXION_JS__*/": leer("src/conexion.js"),
+  "/*__DATOS__*/null": "null",
+  "/*__CONEXION__*/null": JSON.stringify(conexion),
+});
+const conexion = JSON.parse(leer("conexion.json"));
+const quitarMaqueta = (h) => h.replace('<span class="maq" id="modo">Maqueta</span>', '<span class="maq" id="modo">Conectando…</span>');
+escribir("docs/index.html", completa(quitarMaqueta(real(conexion)), "Niveles BR · CMNE"));
+escribir("previa/app.html", completa(quitarMaqueta(real(PRUEBA_LOCAL)), "Niveles BR · prueba local"));
+
+// --- Maqueta (sólo con los datos de trabajo) ---
+if (existe("src/semilla.js") && existe("datos/datos_base.json")) {
+  const maqueta = armar({
+    "/*__LOGICA__*/": leer("src/logica.js"),
+    "/*__SEMILLA__*/": leer("src/semilla.js"),
+    "/*__CONEXION_JS__*/": "",
+    "/*__DATOS__*/null": JSON.stringify(JSON.parse(leer("datos/datos_base.json"))),
+    "/*__CONEXION__*/null": "null",
+  });
+  escribir("Niveles_BR_CMNE.html", maqueta);
+  escribir("previa/index.html", completa(maqueta, "Niveles BR · maqueta"));
+} else {
+  console.log("maqueta: no se arma (faltan src/semilla.js o datos/datos_base.json, que no están en el repositorio)");
+}

@@ -13,7 +13,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 // Roles que existen en Supabase.
 await db.exec("create role anon nologin; create role authenticated nologin;");
-await db.exec(fs.readFileSync(path.join(RAIZ, "base", "01_esquema.sql"), "utf8"));
+for (const f of ["01_esquema.sql", "02_capas.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
 await db.exec(`
   insert into bocas (br, lon, lat, progresiva_m, profundidad_m, nivel_critico_m, plan, monitoreada) values
     (1, -68.70, -32.90, 0, 5.00, 0.70, 'A', true),
@@ -45,7 +45,7 @@ test("las claves se generan legibles y sólo se guarda el hash", async () => {
 });
 
 test("desde internet no se leen ni se escriben las tablas", async () => {
-  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla"]) {
+  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas"]) {
     await falla(comoAnon(`select count(*) from ${t}`), /permission denied/);
   }
   await falla(comoAnon("insert into mediciones (cliente_id, br, medido_en, distancia_m, cargado_por) values (gen_random_uuid(), 1, now(), 1, 'x')"), /permission denied/);
@@ -120,4 +120,12 @@ test("una clave dada de baja deja de servir en el acto", async () => {
 test("la planilla calcula el Δ como la de DIRCAS", async () => {
   const r = (await db.query("select boca, nivel_medido_m::float as m, nivel_critico_m::float as c, delta_m::float as delta, observaciones from planilla where boca = 'BR 2'")).rows[0];
   assert.deepEqual(r, { boca: "BR 2", m: 0.62, c: 0.6, delta: 0.02, observaciones: "Desbordando · agua en la calzada" });
+});
+
+test("capas del mapa: con clave, y sin volver a mandarlas si no cambiaron", async () => {
+  await db.exec(`insert into capas (nombre, datos) values ('calles', '[{"k":3,"n":"Calle","c":[[0,0],[1,1]]}]'), ('planes', '{"A":{}}')`);
+  const c = await comoAnon("select app_capas($1)", [CARGA]);
+  assert.equal(c.calles[0].n, "Calle");
+  assert.deepEqual(await comoAnon("select app_capas($1, $2::bigint)", [CARGA, c.version]), { version: c.version });
+  await falla(comoAnon("select app_capas('AAAA-BBBB-CCCC')"), /Clave incorrecta/);
 });
