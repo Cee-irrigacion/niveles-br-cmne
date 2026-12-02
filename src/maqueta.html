@@ -279,6 +279,14 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
       <p class="fuente">Bocas: capa de AySAM (17/09/2026), ubicadas en Cloaca Máxima Digital. Calles: © OpenStreetMap. En el celular, deslizá hacia los costados para mover el mapa.</p>
     </section>
 
+    <section class="card" id="c-lluvia" hidden>
+      <h2>Lluvia en estaciones de AEMSA</h2>
+      <p class="baj" id="lluvia-baj"></p>
+      <p class="proy" id="lluvia-clave" hidden></p>
+      <div class="tabla" id="lluvia-tabla"></div>
+      <p class="fuente">Fuente: AEMSA y Dirección de Contingencias Climáticas de Mendoza. Ninguna estación está sobre la colectora: es una referencia de la tormenta, no la lluvia exacta en cada boca. La lluvia se calcula con lo que sube el acumulado diario de cada estación.</p>
+    </section>
+
     <section class="card">
       <h2>Novedades del evento</h2>
       <p class="baj">Avisos y maniobras, de la más nueva a la más vieja.</p>
@@ -428,9 +436,10 @@ function aplicarServidor(r) {
   // Fotos (sin la imagen: se baja al tocarla) y distancia del celular a la boca, por medición.
   const ex = d.extras || {}; FOTOS_OK = !!d.extras;
   FOTOS = {}; (ex.fotos || []).forEach(f => { (FOTOS[f.med] = FOTOS[f.med] || []).push(f.id); });
+  LLUVIA = d.lluvia || null;
   UBIC = {}; (ex.gps || []).forEach(g => { UBIC[g.med] = g; });
 }
-let FOTOS = {}, UBIC = {}, FOTOS_OK = false;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
+let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
 // Fotos que todavía están en la cola del celular, por cliente_id de la medición.
 function fotosCola() { const o = {}; if (REAL) con.cola().forEach(x => { if (x.tipo === "foto") (o[x.args.p_f.de] = o[x.args.p_f.de] || []).push(x.idCola); }); return o; }
 
@@ -892,7 +901,38 @@ $("#copiar-planilla").addEventListener("click", ev => {
 function renderVer() {
   const t = T(), R = resumenes(t);
   if (est.sel == null) est.sel = R.slice().sort((a, b) => L.GRAVEDAD[b.estado] - L.GRAVEDAD[a.estado] || (a.margenCm ?? 1e9) - (b.margenCm ?? 1e9))[0].boca.br;
-  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderNovedades(t); renderPlanilla();
+  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderLluvia(t); renderNovedades(t); renderPlanilla();
+}
+
+/* ---------- Lluvia de AEMSA en el evento (sólo si la base tiene lecturas) ---------- */
+const fDur = m => m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+const fMm = x => x == null ? "–" : (Math.round(x * 10) / 10).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function renderLluvia(t) {
+  const caja = $("#c-lluvia");
+  if (!LLUVIA || !LLUVIA.lecturas || !LLUVIA.lecturas.length) { caja.hidden = true; return; }
+  const ev = S.evento, desde = ev ? ev.inicio : t - 24 * 3600000, hasta = ev && ev.fin ? Math.min(t, ev.fin + 3 * 3600000) : t;
+  const R = L.lluviaPeriodo(LLUVIA.lecturas, desde, hasta);
+  if (!R.length) { caja.hidden = true; return; }
+  caja.hidden = false;
+  // Distancia de cada estación al centro de las bocas monitoreadas.
+  const cx = MON.reduce((a, b) => a + mx(b.lon), 0) / MON.length, cy = MON.reduce((a, b) => a + my(b.lat), 0) / MON.length;
+  const pos = {}; (LLUVIA.estaciones || []).forEach(e => { if (e.lat != null) pos[e.nombre] = Math.hypot(mx(e.lon) - cx, my(e.lat) - cy); });
+  $("#lluvia-baj").textContent = "Lluvia caída " + (ev ? "desde el inicio del evento (" + fDiaHora(desde) + ")" : "en las últimas 24 horas") + " hasta las " + fHora(hasta) + ".";
+  // El dato que sirve para anticipar: cuánto tarda la colectora en responder a la lluvia.
+  const pico = R.filter(r => r.intMax > 0).sort((a, b) => b.intMax - a.intMax)[0];
+  const mon = new Set(MON.map(b => b.br)), crit = Object.fromEntries(MON.map(b => [b.br, b.crit]));
+  const primerCrit = mediciones().filter(m => !m.anulada && mon.has(m.br) && m.t >= desde && m.t <= hasta && (m.des || L.margenCm(m.d, crit[m.br]) <= 0)).sort((a, b) => a.t - b.t)[0];
+  const cl = $("#lluvia-clave");
+  if (pico) {
+    let txt = "<b>Pico de lluvia: " + fMm(pico.intMax) + " mm/h en " + esc(pico.est) + " a las " + fHora(pico.tIntMax) + ".</b>";
+    if (primerCrit) { const dm = Math.round((primerCrit.t - pico.tIntMax) / 60000); txt += " Primera boca en crítico: BR " + primerCrit.br + " a las " + fHora(primerCrit.t) + (dm >= 0 ? ", " + fDur(dm) + " después del pico." : ", antes del pico de esta estación."); }
+    else txt += " Ninguna boca llegó al crítico en este período.";
+    cl.innerHTML = txt; cl.hidden = false;
+  } else cl.hidden = true;
+  const viejo = x => Date.now() - x.t > 40 * 60000 && est.momento === "ahora" && !(ev && ev.fin);
+  $("#lluvia-tabla").innerHTML = '<table><thead><tr><th>Estación</th><th class="n">A la colectora</th><th class="n">Lluvia (mm)</th><th class="n">Intensidad máx.</th><th>Última lectura</th></tr></thead><tbody>' +
+    R.map(r => "<tr><td>" + esc(r.est) + '</td><td class="n">' + (pos[r.est] != null ? fDist(pos[r.est]) : "–") + '</td><td class="n"><b>' + fMm(r.mm) + '</b></td><td class="n">' + (r.intMax ? fMm(r.intMax) + " mm/h · " + fHora(r.tIntMax) : "–") +
+      "</td><td" + (viejo(r.ultima) ? ' class="lejos-t"' : "") + ">" + fDiaHora(r.ultima.t) + (viejo(r.ultima) ? " (sin datos nuevos)" : "") + "</td></tr>").join("") + "</tbody></table>";
 }
 function seleccionar(br, irAFicha) {
   est.sel = br; const R = resumenes(T()); renderEsquema(R, T()); renderFicha(R, T()); renderMapa(R);

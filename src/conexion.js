@@ -85,6 +85,9 @@
         // Fotos y ubicaciones: si la base todavía no tiene esa parte (03_fotos.sql), la app anda igual sin ellas.
         try { datos.extras = await rpc("app_fotos", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.extras = null; }
+        // Lluvia de AEMSA (base/04_lluvia.sql): igual, opcional.
+        try { datos.lluvia = await rpc("app_lluvia", { p_clave: s.clave }); }
+        catch (e) { if (e.red) throw e; datos.lluvia = null; }
         datos.recibido = ahora();
         escribir("datos", datos);
         return { datos, capas: leer("capas", null), enLinea: true, error: null };

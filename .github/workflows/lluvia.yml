@@ -1,0 +1,56 @@
+# Recolector de lluvia: cada 10 minutos lee la lectura actual de las estaciones de
+# AEMSA más cercanas a la Colectora Máxima Noreste y la guarda en la base
+# (función app_cargar_lluvia, base/04_lluvia.sql).
+#
+# ESTÁ APAGADO. Los datos son de AEMSA y de la Dirección de Contingencias Climáticas,
+# y sus términos de uso piden autorización expresa para guardarlos o reutilizarlos.
+# Se prende sólo cuando AEMSA lo autorice por escrito:
+#   1. En Supabase (SQL Editor): select crear_clave('sensor', 'Recolector de lluvia AEMSA');
+#   2. En GitHub → Settings → Secrets and variables → Actions:
+#        - Secret   CLAVE_SENSOR_LLUVIA = la clave del paso 1
+#        - Variable AEMSA_AUTORIZADO    = si
+#   Para apagarlo: borrar la variable o ponerle otro valor.
+#
+# Si AEMSA da otra dirección o un acceso propio, se cambia FUENTE (y, si hace falta,
+# el filtro de jq). La lista de estaciones va en ESTACIONES, con el nombre exacto.
+name: Lluvia de AEMSA
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lluvia:
+    if: vars.AEMSA_AUTORIZADO == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      FUENTE: https://instantaneas.ingenieria-145.workers.dev/
+      ESTACIONES: '["Las Violetas", "Los Alamos", "Russell", "Isla Chica"]'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: conexion.json
+          sparse-checkout-cone-mode: false
+
+      - name: Leer AEMSA y guardar en la base
+        env:
+          CLAVE: ${{ secrets.CLAVE_SENSOR_LLUVIA }}
+        run: |
+          if [ -z "$CLAVE" ]; then echo "::error::Falta el secret CLAVE_SENSOR_LLUVIA."; exit 1; fi
+          URL=$(jq -r .url conexion.json)
+          PUBLICA=$(jq -r .clavePublica conexion.json)
+          curl -sf --max-time 30 -A "niveles-br-cmne (DGI Mendoza)" "$FUENTE" -o aemsa.json
+          jq --argjson est "$ESTACIONES" '[.data[] | select(.["Estación"] as $n | $est | index($n))
+              | {"Estación", "Leído", "Acumulado Dia", "Intensidad Lluvia (mm/h)", "Coordenadas"}]' aemsa.json > lecturas.json
+          echo "Lecturas elegidas: $(jq length lecturas.json) de $(jq '.data | length' aemsa.json)"
+          jq -n --arg c "$CLAVE" --slurpfile l lecturas.json '{p_clave: $c, p_lecturas: $l[0]}' > cuerpo.json
+          codigo=$(curl -s -o respuesta.txt -w "%{http_code}" -X POST "$URL/rest/v1/rpc/app_cargar_lluvia" \
+            -H "apikey: $PUBLICA" -H "Content-Type: application/json" --data @cuerpo.json)
+          echo "Base: HTTP $codigo · $(cat respuesta.txt)"
+          rm -f cuerpo.json
+          [ "$codigo" = "200" ]

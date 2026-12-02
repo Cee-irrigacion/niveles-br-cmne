@@ -146,3 +146,20 @@ test("recuperación: el bombeo se corta 1 h después de que todas las bocas del 
   assert.equal(L.recuperacion([A1], [m(0, 1, 0.60, { anulada: true }), m(30, 1, 1.0)], T0 + 40 * MIN), null);
   assert.equal(L.recuperacion([A1], [m(0, 1, 1.5, { des: true }), m(30, 1, 1.0)], T0 + 40 * MIN).tRecupera, T0 + 30 * MIN);
 });
+
+test("lluvia del período: suma lo que sube el acumulado, aguanta el reinicio diario y los huecos", () => {
+  const L1 = (min, dia, int, est = "Estación 1") => ({ est, t: T0 + min * MIN, dia, int });
+  const ls = [
+    L1(-60, 0.5, 0),           // antes del período: es la base
+    L1(10, 0.5, 0), L1(20, 2.0, 12), L1(30, 6.5, 30), L1(40, null, null), L1(50, 7.0, 2),
+    L1(60, 0.25, 1),           // se reinició el acumulado del día: cuenta 0,25
+    L1(500, 9, 0),             // fuera del período
+    L1(20, 1, 6, "Estación 2"), L1(30, 1, 0, "Estación 2"),   // sin base anterior: la primera no cuenta
+  ];
+  const r = L.lluviaPeriodo(ls, T0, T0 + 120 * MIN);
+  assert.deepEqual(r.map((x) => [x.est, x.mm]), [["Estación 1", 6.75], ["Estación 2", 0]]);
+  assert.deepEqual([r[0].intMax, r[0].tIntMax, r[0].tPrimera], [30, T0 + 30 * MIN, T0 + 20 * MIN]);
+  assert.equal(r[0].ultima.t, T0 + 60 * MIN);
+  assert.deepEqual([r[1].intMax, r[1].tPrimera], [6, null]);
+  assert.deepEqual(L.lluviaPeriodo([], T0, T0 + MIN), []);
+});

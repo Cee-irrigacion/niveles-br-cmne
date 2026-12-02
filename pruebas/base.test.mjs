@@ -13,7 +13,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 // Roles que existen en Supabase.
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
+for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
 await db.exec(`
   insert into bocas (br, lon, lat, progresiva_m, profundidad_m, nivel_critico_m, plan, monitoreada) values
     (1, -68.70, -32.90, 0, 5.00, 0.70, 'A', true),
@@ -45,7 +45,7 @@ test("las claves se generan legibles y sólo se guarda el hash", async () => {
 });
 
 test("desde internet no se leen ni se escriben las tablas", async () => {
-  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas", "fotos"]) {
+  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas", "fotos", "lluvia"]) {
     await falla(comoAnon(`select count(*) from ${t}`), /permission denied/);
   }
   await falla(comoAnon("insert into mediciones (cliente_id, br, medido_en, distancia_m, cargado_por) values (gen_random_uuid(), 1, now(), 1, 'x')"), /permission denied/);
@@ -143,7 +143,7 @@ test("fotos: van atadas a una medición, sólo JPEG, y se ven con cualquier clav
   const png = Buffer.alloc(2000, 7); png.write("\x89PNG", 0, "latin1");
   await falla(comoAnon(q, [CARGA, JSON.stringify({ ...foto, cliente_id: uuid(), datos: png.toString("base64") })]), /JPEG/);
   await falla(comoAnon(q, [CARGA, JSON.stringify({ ...foto, cliente_id: uuid(), datos: "no es base64 !!" })]), /dañada|vacía/);
-  await falla(comoAnon(q, [ADMIN.replace(/./, "Z"), JSON.stringify({ ...foto, cliente_id: uuid() })]), /Clave incorrecta/);
+  await falla(comoAnon(q, ["AAAA-BBBB-CCCC", JSON.stringify({ ...foto, cliente_id: uuid() })]), /Clave incorrecta/);
 
   const VISOR2 = await uno("select crear_clave('visor', 'Otro visor')");
   const l = await comoAnon("select app_fotos($1)", [VISOR2]);
@@ -158,4 +158,36 @@ test("fotos: van atadas a una medición, sólo JPEG, y se ven con cualquier clav
   await falla(db.query("delete from fotos"), /No se borran/);
   const p = (await db.query("select gps_a_m_de_la_boca as a, fotos::int as n from planilla where id = $1", [mid])).rows[0];
   assert.deepEqual([p.a, p.n], [g.a, 1]);
+});
+
+test("lluvia: sólo con clave de sensor, ignora repetidas y lecturas raras, y la app la lee", async () => {
+  const SENSOR = await uno("select crear_clave('sensor', 'Recolector de prueba')");
+  // La clave de sensor no entra a la app.
+  await falla(comoAnon("select app_entrar($1)", [SENSOR]), /Clave incorrecta/);
+  const mza = (min) => { // hora de Mendoza (UTC-3) en el formato de AEMSA, hace «min» minutos
+    const d = new Date(Date.now() - min * 60000 - 3 * 3600000);
+    const p = (n) => String(n).padStart(2, "0");
+    return p(d.getUTCDate()) + "/" + p(d.getUTCMonth() + 1) + "/" + d.getUTCFullYear() + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
+  };
+  const lecturas = [
+    { "Estación": "Russell", "Leído": mza(30), "Acumulado Dia": 1.5, "Intensidad Lluvia (mm/h)": 0, "Coordenadas": [-33.0, -68.75] },
+    { "Estación": "Russell", "Leído": mza(20), "Acumulado Dia": "4,25", "Intensidad Lluvia (mm/h)": 18, "Coordenadas": [-33.0, -68.75] },
+    { "Estación": "Las Violetas", "Leído": mza(20), "Acumulado Dia": "", "Intensidad Lluvia (mm/h)": 0, "Coordenadas": [-32.8, -68.6] },
+    { "Estación": "Sin hora", "Leído": "ayer", "Acumulado Dia": 3 },
+    { "Estación": "Futuro", "Leído": mza(-120), "Acumulado Dia": 3 },
+  ];
+  const q = "select app_cargar_lluvia($1, $2::jsonb)";
+  assert.deepEqual(await comoAnon(q, [SENSOR, JSON.stringify(lecturas)]), { guardadas: 3 });
+  assert.deepEqual(await comoAnon(q, [SENSOR, JSON.stringify(lecturas)]), { guardadas: 0 });
+  await falla(comoAnon(q, [CARGA, JSON.stringify(lecturas)]), /Clave incorrecta/);
+  // La hora de Mendoza se guarda bien (UTC-3).
+  const t = await uno("select extract(epoch from leido_en)::bigint * 1000 from lluvia where estacion = 'Russell' order by leido_en desc limit 1");
+  assert.ok(Math.abs(t - (Date.now() - 20 * 60000)) < 61000, "hora corrida: " + new Date(t).toISOString());
+  const l = await comoAnon("select app_lluvia($1)", [CARGA]);
+  assert.equal(l.fuente, "AEMSA");
+  assert.deepEqual(l.estaciones.map((e) => e.nombre), ["Las Violetas", "Russell"]);
+  const r = l.lecturas.filter((x) => x.est === "Russell");
+  assert.deepEqual(r.map((x) => [Number(x.dia), Number(x.int)]), [[1.5, 0], [4.25, 18]]);
+  assert.equal(l.lecturas.find((x) => x.est === "Las Violetas").dia, null);
+  await falla(comoAnon("select app_lluvia($1)", [SENSOR]), /Clave incorrecta/);
 });

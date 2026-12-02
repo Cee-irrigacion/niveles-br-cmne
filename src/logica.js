@@ -191,7 +191,42 @@
     return lin.join("\n");
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, validar, mensajeRonda };
+  /* Lluvia de cada estación (AEMSA) entre dos horas.
+     lecturas: [{est, t, dia, int}] con «dia» = lluvia acumulada del día en mm (se reinicia
+     una vez por día) e «int» = intensidad en mm/h. La lluvia del período es la suma de lo
+     que fue subiendo el acumulado; si baja, es que se reinició y cuenta desde cero.
+     La base es la última lectura anterior a «desde» (si no hay, la primera del período).
+     Devuelve [{est, mm, intMax, tIntMax, tPrimera, ultima}] ordenado por lluvia, mayor primero. */
+  function lluviaPeriodo(lecturas, desde, hasta) {
+    const porEst = {};
+    lecturas.forEach((x) => { if (x.t <= hasta) (porEst[x.est] = porEst[x.est] || []).push(x); });
+    const out = [];
+    Object.keys(porEst).forEach((est) => {
+      const ls = porEst[est].slice().sort((a, b) => a.t - b.t);
+      const antes = ls.filter((x) => x.t < desde && x.dia != null);
+      let prev = antes.length ? Number(antes[antes.length - 1].dia) : null;
+      const r = { est, mm: 0, intMax: null, tIntMax: null, tPrimera: null, ultima: null };
+      ls.filter((x) => x.t >= desde).forEach((x) => {
+        if (x.int != null && (r.intMax == null || Number(x.int) > r.intMax)) { r.intMax = Number(x.int); r.tIntMax = x.t; }
+        if (x.dia != null) {
+          const d = Number(x.dia);
+          if (prev != null) {
+            const inc = d >= prev ? d - prev : d;
+            if (inc > 0 && r.tPrimera == null) r.tPrimera = x.t;
+            r.mm += inc;
+          }
+          prev = d;
+        }
+        r.ultima = x;
+      });
+      if (!r.ultima) return;
+      r.mm = Math.round(r.mm * 100) / 100;
+      out.push(r);
+    });
+    return out.sort((a, b) => b.mm - a.mm || a.est.localeCompare(b.est));
+  }
+
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, validar, mensajeRonda };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -33,6 +33,8 @@ Sólo código. **No se publican** las mediciones, el catastro de bocas del opera
 | `base/01_esquema.sql` | Esquema de la base (tablas, permisos y funciones de la app) |
 | `base/02_capas.sql` | Capas del mapa guardadas en la base, detrás de la clave |
 | `base/03_fotos.sql` | Fotos de las mediciones (dentro de la base, detrás de la clave) y distancia del celular a la boca en la planilla |
+| `base/04_lluvia.sql` | Lluvia de estaciones de AEMSA (tabla, clave de tipo «sensor» y funciones). Sólo con autorización de AEMSA |
+| `.github/workflows/lluvia.yml` | Recolector de lluvia cada 10 min. Apagado hasta que la variable `AEMSA_AUTORIZADO` valga `si` |
 | `pruebas/conexion.test.mjs` | Pruebas de la conexión y la cola sin señal |
 | `herramientas/semilla_sql.mjs` | Arma el SQL de la carga inicial a partir de los datos de trabajo |
 | `pruebas/base.test.mjs` | Pruebas del esquema en un PostgreSQL embebido |
@@ -56,7 +58,7 @@ La base vive en Supabase (PostgreSQL). El esquema está en [`base/01_esquema.sql
 - Si el celular reintenta un envío, no se duplica: cada medición lleva un identificador que genera el propio celular.
 - `app_latido()` no devuelve datos: sirve para que el plan gratuito no pause el proyecto por inactividad.
 
-Instalación en un proyecto nuevo: SQL Editor → pegar `base/01_esquema.sql` → Run, después `base/02_capas.sql` y `base/03_fotos.sql`. La carga de bocas y del histórico se arma con `herramientas/semilla_sql.mjs` a partir de los datos de trabajo, que no están en el repositorio.
+Instalación en un proyecto nuevo: SQL Editor → pegar `base/01_esquema.sql` → Run, después `base/02_capas.sql`, `base/03_fotos.sql` y `base/04_lluvia.sql`. La carga de bocas y del histórico se arma con `herramientas/semilla_sql.mjs` a partir de los datos de trabajo, que no están en el repositorio.
 
 ## Pruebas
 
