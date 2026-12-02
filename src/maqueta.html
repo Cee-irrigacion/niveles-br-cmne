@@ -1,0 +1,932 @@
+<title>Niveles de bocas CMNE</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Disposición: una columna pensada para el celular. Encabezado institucional, tarjeta del titular
+   montada sobre su borde, y dos vistas (Ver / Cargar) que se cambian con la barra fija de abajo. */
+:root{
+  --nav:#0A2740; --nav-2:#123E63; --nav-3:#1D5A85; --nav-txt:#FFFFFF; --nav-txt-2:#B9CDDD;
+  --inst:#0E5C8A; --inst-cla:#E9F2F8; --agua:#2596D1; --cloaca:#1F9D6B;
+  --txt:#0F1F2C; --txt-2:#55697A; --txt-3:#7A8B9A;
+  --bg:#F4F7FA; --card:#FFFFFF; --line:#DCE4EC; --line-2:#EEF2F6; --campo:#FFFFFF;
+  --st-normal:#1F9D6B; --st-atencion:#E0A82E; --st-critico:#CE3B3B; --st-desborde:#7B1E3A; --st-sindato:#98A5B3;
+  --st-normal-t:#12704B; --st-atencion-t:#7A5200; --st-critico-t:#A82424; --st-desborde-t:#7B1E3A; --st-sindato-t:#55697A;
+  --mapa-bg:#EEF2F6; --mapa-calle:#FFFFFF; --mapa-calle-b:#CFD9E3;
+  --sh-1:0 1px 2px rgba(12,35,56,.05);
+  --sh-2:0 1px 3px rgba(12,35,56,.06), 0 8px 24px rgba(12,35,56,.07);
+  --sh-3:0 2px 6px rgba(12,35,56,.08), 0 18px 44px rgba(12,35,56,.12);
+  --r:12px; --r-lg:18px;
+  --ff:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --nav:#071A2B; --nav-2:#0D2F4D; --nav-3:#14466B; --nav-txt:#FFFFFF; --nav-txt-2:#A9C0D3;
+  --inst:#5FB0E2; --inst-cla:#14324A; --agua:#4DB0E6; --cloaca:#3CC08B;
+  --txt:#E8EFF5; --txt-2:#A9BBCA; --txt-3:#8397A8;
+  --bg:#0B1722; --card:#12222F; --line:#243A4D; --line-2:#1A2D3D; --campo:#0E1C28;
+  --st-normal:#2FB583; --st-atencion:#E6B23C; --st-critico:#E25555; --st-desborde:#C2447A; --st-sindato:#6F8496;
+  --st-normal-t:#6ADBAE; --st-atencion-t:#F2CB6B; --st-critico-t:#FF9A9A; --st-desborde-t:#FFA3C4; --st-sindato-t:#A9BBCA;
+  --mapa-bg:#0E1C28; --mapa-calle:#22384A; --mapa-calle-b:#182A39;
+  --sh-1:0 1px 2px rgba(0,0,0,.3); --sh-2:0 1px 3px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.3); --sh-3:0 2px 6px rgba(0,0,0,.4), 0 18px 44px rgba(0,0,0,.4);
+  color-scheme:dark } }
+:root[data-theme="dark"]{
+  --nav:#071A2B; --nav-2:#0D2F4D; --nav-3:#14466B; --nav-txt:#FFFFFF; --nav-txt-2:#A9C0D3;
+  --inst:#5FB0E2; --inst-cla:#14324A; --agua:#4DB0E6; --cloaca:#3CC08B;
+  --txt:#E8EFF5; --txt-2:#A9BBCA; --txt-3:#8397A8;
+  --bg:#0B1722; --card:#12222F; --line:#243A4D; --line-2:#1A2D3D; --campo:#0E1C28;
+  --st-normal:#2FB583; --st-atencion:#E6B23C; --st-critico:#E25555; --st-desborde:#C2447A; --st-sindato:#6F8496;
+  --st-normal-t:#6ADBAE; --st-atencion-t:#F2CB6B; --st-critico-t:#FF9A9A; --st-desborde-t:#FFA3C4; --st-sindato-t:#A9BBCA;
+  --mapa-bg:#0E1C28; --mapa-calle:#22384A; --mapa-calle-b:#182A39;
+  --sh-1:0 1px 2px rgba(0,0,0,.3); --sh-2:0 1px 3px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.3); --sh-3:0 2px 6px rgba(0,0,0,.4), 0 18px 44px rgba(0,0,0,.4);
+  color-scheme:dark }
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--ff);font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--agua);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.num{font-variant-numeric:tabular-nums}
+
+/* Encabezado institucional */
+.cab{background:linear-gradient(160deg,var(--nav) 0%,var(--nav-2) 70%,var(--nav-3) 130%);color:var(--nav-txt);
+  margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:46px}
+.cab .org{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--nav-txt-2);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cab .maq{border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:1px 8px;letter-spacing:.03em;color:var(--nav-txt)}
+.cab h1{font-size:clamp(23px,6vw,32px);font-weight:650;letter-spacing:-.015em;line-height:1.15;margin:8px 0 4px;text-wrap:balance}
+.cab p{margin:0;color:var(--nav-txt-2);font-size:14px}
+
+main{padding-bottom:104px}
+.vista{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-1);padding:14px}
+.card > h2{font-size:16px;font-weight:650;margin:0}
+.card > .baj{font-size:12.5px;color:var(--txt-3);margin:2px 0 12px}
+
+/* Titular */
+.titular{margin-top:-32px;border-radius:var(--r-lg);box-shadow:var(--sh-3);border:1px solid var(--line);background:var(--card);padding:16px;border-left:5px solid var(--c)}
+.tit{display:flex;gap:12px;align-items:flex-start}
+.tit-ico{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ct)}
+.tit-ico svg{width:24px;height:24px}
+.tit h2{margin:0;font-size:clamp(20px,5.4vw,25px);font-weight:660;letter-spacing:-.02em;line-height:1.2;color:var(--ct);text-wrap:balance}
+.tit p{margin:4px 0 0;font-size:14px;color:var(--txt-2)}
+.planes{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.planes li{display:flex;flex-direction:column;gap:1px;font-size:13.5px;padding:8px 10px;border-radius:10px;background:var(--line-2)}
+.planes b{font-weight:650}
+.planes .pl-n{color:var(--txt-2)} .planes .pl-n b{color:var(--txt)}
+.planes .on{color:var(--st-critico-t);font-weight:650}
+.corte{margin:10px 0 0;font-size:12.5px;color:var(--txt-3)}
+.aviso{margin:10px 0 0;padding:9px 11px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--st-atencion) 16%,transparent);color:var(--txt);border:1px solid color-mix(in srgb,var(--st-atencion) 45%,transparent)}
+.aviso.repaso{background:var(--inst-cla);border-color:color-mix(in srgb,var(--inst) 30%,transparent)}
+
+.e-normal{--c:var(--st-normal);--ct:var(--st-normal-t)} .e-atencion{--c:var(--st-atencion);--ct:var(--st-atencion-t)}
+.e-critico{--c:var(--st-critico);--ct:var(--st-critico-t)} .e-desborde{--c:var(--st-desborde);--ct:var(--st-desborde-t)}
+.e-sindato{--c:var(--st-sindato);--ct:var(--st-sindato-t)}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:650;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ct);white-space:nowrap}
+.pill svg{width:13px;height:13px;flex:none}
+
+/* Chips */
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:13px;min-height:36px;color:var(--txt-2)}
+.chip[aria-pressed="true"]{background:var(--inst);border-color:var(--inst);color:var(--card);font-weight:650}
+.rot{font-size:11.5px;font-weight:650;letter-spacing:.03em;text-transform:uppercase;color:var(--txt-3);margin:0 0 4px}
+
+/* Esquema de pozos */
+.pozos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pozo{background:none;border:1px solid transparent;border-radius:10px;padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;min-width:0}
+.pozo[aria-pressed="true"]{background:var(--line-2);border-color:var(--line)}
+.pozo .nom{font-weight:650;font-size:15px}
+.pozo .plan{font-size:11px;color:var(--txt-3)}
+.pozo svg.corte-svg{width:100%;max-width:96px;height:auto;display:block}
+.pozo .val{font-size:clamp(19px,5.6vw,24px);font-weight:660;letter-spacing:-.02em;line-height:1.1}
+.pozo .val small{font-size:12px;font-weight:400;color:var(--txt-3);letter-spacing:0}
+.pozo .mar{font-size:12px;color:var(--txt-2);line-height:1.25}
+.pozo .ten{font-size:11.5px;color:var(--txt-3);display:inline-flex;align-items:center;gap:2px;line-height:1.2}
+.pozo .ten svg{width:12px;height:12px;flex:none}
+.pozo .prog{font-size:10.5px;color:var(--txt-3)}
+.sentido{font-size:11.5px;color:var(--txt-3);margin:8px 0 0;border-top:1px dashed var(--line);padding-top:8px}
+svg text{font-family:var(--ff)}
+.s-txt{fill:var(--txt)} .s-txt2{fill:var(--txt-2)} .s-txt3{fill:var(--txt-3)}
+.s-linea{stroke:var(--line)} .s-pared{stroke:var(--txt-2)} .s-fondo{fill:var(--line-2)}
+.s-crit{stroke:var(--st-critico)} .s-inst{stroke:var(--inst)} .f-inst{fill:var(--inst)} .f-card{fill:var(--card)} .st-card{stroke:var(--card)}
+.f-est{fill:var(--c)} .st-est{stroke:var(--c)}
+
+/* Ficha */
+.ficha-cab{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.ficha-cab h2{font-size:17px;font-weight:650;margin:0}
+.ficha-cab p{margin:1px 0 0;font-size:12.5px;color:var(--txt-3)}
+.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:12px 0}
+.datos div{background:var(--line-2);border-radius:10px;padding:8px 10px;min-width:0}
+.datos dt{font-size:10.5px;font-weight:650;letter-spacing:.03em;text-transform:uppercase;color:var(--txt-3)}
+.datos dd{margin:0;font-size:16px;font-weight:650}
+.datos dd small{font-size:11.5px;font-weight:400;color:var(--txt-3)}
+dl{margin:0}
+.proy{font-size:13.5px;margin:0 0 10px;padding:9px 11px;border-radius:10px;background:var(--line-2)}
+.proy b{font-weight:650}
+.graf{position:relative;max-width:620px}
+.graf svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.tip{position:absolute;top:0;transform:translateX(-50%);background:var(--txt);color:var(--bg);font-size:11.5px;padding:5px 8px;border-radius:8px;pointer-events:none;white-space:nowrap;z-index:2}
+.tabla{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-size:11px;font-weight:650;letter-spacing:.03em;text-transform:uppercase;color:var(--txt-3);text-align:left;padding:8px 10px;background:var(--line-2);white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+td.n,th.n{text-align:right}
+tr.anul td{text-decoration:line-through;color:var(--txt-3)}
+
+/* Mapa */
+.mapa-caja{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--mapa-bg)}
+#mapa{display:block;width:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+#mapa.arr{cursor:grabbing}
+.zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:20px;font-weight:650;line-height:1;box-shadow:var(--sh-1)}
+.m-bg{fill:var(--mapa-bg)} .m-calle{stroke:var(--mapa-calle)} .m-calle-b{stroke:var(--mapa-calle-b)}
+.m-ramo{stroke:var(--agua)} .m-col{stroke:var(--cloaca)} .m-halo{stroke:var(--mapa-bg);stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
+.mk{cursor:pointer}
+.ley{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--txt-2);margin-top:10px}
+.ley span{display:inline-flex;align-items:center;gap:5px}
+.ley i{display:inline-block;flex:none}
+.fuente{font-size:11.5px;color:var(--txt-3);margin:8px 0 0}
+
+/* Novedades */
+.nov{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.nov li{display:grid;grid-template-columns:54px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line-2)}
+.nov li:first-child{border-top:0}
+.nov time{font-weight:650;font-size:14px}
+.nov time small{display:block;font-weight:400;font-size:11px;color:var(--txt-3)}
+.nov p{margin:0;font-size:13.5px}
+.nov .quien{font-size:11.5px;color:var(--txt-3)}
+.nov li.fut{opacity:.5}
+
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;font-weight:650;font-size:14px;min-height:44px;text-decoration:none;color:var(--txt);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--inst);border-color:var(--inst);color:var(--card)}
+.btn.gra{width:100%;min-height:54px;font-size:16px}
+.btn.pel{border-color:color-mix(in srgb,var(--st-critico) 50%,transparent);color:var(--st-critico-t)}
+.btn.chi{min-height:36px;padding:6px 10px;font-size:12.5px}
+.fila-btn{display:flex;gap:8px;flex-wrap:wrap}
+.fila-btn .btn{flex:1 1 140px}
+
+/* Carga */
+.campo-l{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--txt-2);min-width:0}
+.campo-l input,.campo-l select,.campo-l textarea{border:1px solid var(--line);border-radius:10px;background:var(--campo);padding:10px 12px;font-size:16px;min-height:46px;width:100%;min-width:0;color:var(--txt)}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.fila{border-top:1px solid var(--line-2);padding:12px 0;display:grid;grid-template-columns:1fr minmax(120px,42%);gap:4px 12px;align-items:center}
+.fila .quien b{font-size:19px;font-weight:650;display:block;line-height:1.2}
+.fila .quien span{font-size:12px;color:var(--txt-3)}
+.medida{position:relative}
+.medida input{width:100%;font-size:26px;font-weight:650;text-align:right;padding:8px 34px 8px 10px;border:2px solid var(--line);border-radius:12px;background:var(--campo);min-height:58px;font-variant-numeric:tabular-nums}
+.medida input:focus{border-color:var(--inst);outline:none}
+.medida input::placeholder{color:var(--txt-3);opacity:.4;font-weight:400}
+.medida input.mal{border-color:var(--st-critico)}
+.medida span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--txt-3);font-size:15px;pointer-events:none}
+.fila .antes{grid-column:1/-1;font-size:12.5px;color:var(--txt-3)}
+.fila .vivo{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.fila .vivo:empty{display:none}
+.fila .msj{font-size:12.5px;padding:6px 9px;border-radius:8px;background:color-mix(in srgb,var(--st-atencion) 16%,transparent)}
+.fila .msj.err{background:color-mix(in srgb,var(--st-critico) 14%,transparent);color:var(--st-critico-t);font-weight:650}
+.fila .extra{grid-column:1/-1;display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;font-size:13px}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:36px}
+.chk input{width:22px;height:22px;flex:none}
+.extra input[type=text]{flex:1 1 150px;border:1px solid var(--line);border-radius:8px;background:var(--campo);padding:7px 10px;font-size:14px;min-width:0}
+pre.msg{white-space:pre-wrap;background:var(--line-2);border:1px solid var(--line);border-radius:10px;padding:12px;font-family:var(--ff);font-size:14px;margin:10px 0;user-select:all;-webkit-user-select:all}
+.ok{display:flex;gap:10px;align-items:center;color:var(--st-normal-t);font-weight:650;font-size:17px}
+.ok svg{width:28px;height:28px;flex:none}
+.lista{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.lista li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--line-2);font-size:13px}
+.lista li.anul span{text-decoration:line-through;color:var(--txt-3)}
+.error-form{color:var(--st-critico-t);font-weight:650;font-size:13.5px;margin:8px 0 0}
+
+/* Barra inferior */
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(12,35,56,.08);
+  padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.barra div{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.barra button{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:52px;font-weight:650;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--txt-2)}
+.barra button svg{width:20px;height:20px}
+.barra button[aria-pressed="true"]{background:var(--inst);border-color:var(--inst);color:var(--card)}
+
+footer{font-size:12.5px;color:var(--txt-2)}
+footer h2{font-size:14px;font-weight:650;margin:0 0 6px;color:var(--txt)}
+footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+@media(prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;scroll-behavior:auto !important}}
+</style>
+
+<header class="cab">
+  <div class="wrap">
+    <div class="org"><span>Departamento General de Irrigación · DIRCAS</span><span class="maq">Maqueta</span></div>
+    <h1>Niveles en bocas de registro</h1>
+    <p>Colectora Máxima Noreste · calle 2 de Mayo, Los Corralitos, Guaymallén</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ======================= VER ======================= -->
+  <div class="vista" id="v-ver">
+    <section class="titular" id="titular" aria-live="polite"></section>
+
+    <section aria-label="Momento que se muestra">
+      <p class="rot">Estás viendo</p>
+      <div class="chips" id="momentos"></div>
+    </section>
+
+    <section class="card">
+      <h2>Cómo está cada boca</h2>
+      <p class="baj">Cada columna es una boca vista de costado, desde la tapa hacia abajo (primeros 2,5 m). La raya punteada roja es el nivel crítico: cuando el agua la alcanza, corresponde pedir el plan. Tocá una boca para ver su detalle.</p>
+      <div class="pozos" id="pozos"></div>
+      <p class="sentido">«Faltan» = lo que le queda al agua para llegar al nivel crítico. Prog. = distancia sobre la colectora desde BR 8. El agua corre de izquierda a derecha, hacia la planta El Paramillo.</p>
+    </section>
+
+    <section class="card" id="ficha"></section>
+
+    <section class="card">
+      <h2>Dónde está cada boca</h2>
+      <p class="baj">Ubicación real sobre la colectora. El número dentro de cada círculo es la boca y el color, su estado.</p>
+      <div class="chips" id="presets">
+        <button class="chip" data-p="todas">Las cuatro bocas</button>
+        <button class="chip" data-p="oeste">BR 8 · 9 · 11</button>
+        <button class="chip" data-p="br33">BR 33</button>
+        <button class="chip" data-p="planes">Planes A y B</button>
+      </div>
+      <div class="mapa-caja">
+        <svg id="mapa" role="img" aria-label="Mapa de las bocas de registro sobre calle 2 de Mayo"></svg>
+        <div class="zoom"><button type="button" id="z-mas" aria-label="Acercar">+</button><button type="button" id="z-menos" aria-label="Alejar">−</button></div>
+      </div>
+      <div class="ley" id="leyenda"></div>
+      <p class="fuente">Bocas: capa de AySAM (17/09/2026), ubicadas en Cloaca Máxima Digital. Calles: © OpenStreetMap. En el celular, deslizá hacia los costados para mover el mapa.</p>
+    </section>
+
+    <section class="card">
+      <h2>Novedades del evento</h2>
+      <p class="baj">Avisos y maniobras, de la más nueva a la más vieja.</p>
+      <ul class="nov" id="novedades"></ul>
+    </section>
+
+    <section class="card">
+      <div class="ficha-cab">
+        <div><h2>Planilla de mediciones</h2><p>Mismas columnas que la planilla de DIRCAS. Niveles en metros, medidos desde la tapa.</p></div>
+        <button type="button" class="btn chi" id="copiar-planilla">Copiar tabla</button>
+      </div>
+      <div class="tabla" id="planilla"></div>
+    </section>
+
+    <footer class="card">
+      <h2>Cómo leer esta página</h2>
+      <ul>
+        <li>El número de cada boca es la distancia de la tapa al agua, medida con cinta por personal de AySAM. Cuanto más chico, más alta está el agua.</li>
+        <li>Niveles críticos: AySAM, nota EI-8095-2026. Planes A y B: Resolución 1328/26 del DGI.</li>
+        <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso.</li>
+        <li>«Llegaría al crítico en…» es una proyección con las dos últimas mediciones. No es una medición ni un pronóstico.</li>
+        <li>Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
+      </ul>
+    </footer>
+  </div>
+
+  <!-- ======================= CARGAR ======================= -->
+  <div class="vista" id="v-cargar" hidden>
+    <div class="aviso repaso" style="margin-top:14px">Maqueta: lo que cargues acá queda guardado sólo en este celular, para probar cómo se siente. En la versión real va a la base y lo ven todos.</div>
+
+    <section class="card" id="c-ronda">
+      <h2>Ronda de medición</h2>
+      <p class="baj">Distancia de la tapa al agua, en metros. Podés dejar bocas sin cargar.</p>
+      <form id="f-ronda" novalidate>
+        <div class="dos">
+          <label class="campo-l" for="r-nombre">Tu nombre<input id="r-nombre" type="text" autocomplete="name" placeholder="Nombre y apellido"></label>
+          <label class="campo-l" for="r-hora">Hora de la ronda<input id="r-hora" type="datetime-local"></label>
+        </div>
+        <div id="filas" style="margin-top:12px"></div>
+        <p class="error-form" id="r-error" hidden></p>
+        <button type="submit" class="btn pri gra" style="margin-top:8px">Guardar ronda</button>
+      </form>
+    </section>
+
+    <section class="card" id="c-listo" hidden></section>
+
+    <section class="card" id="c-nov">
+      <h2>Novedad</h2>
+      <p class="baj">Para avisar una maniobra: inicio o fin de un plan, pedido de autorización, encendido o apagado de la motobomba.</p>
+      <form id="f-nov" novalidate>
+        <div class="dos">
+          <label class="campo-l" for="n-tipo">Qué pasó<select id="n-tipo"></select></label>
+          <label class="campo-l" for="n-hora">Hora<input id="n-hora" type="datetime-local"></label>
+          <label class="campo-l" for="n-caudal" id="l-caudal">Caudal (l/s)<input id="n-caudal" inputmode="decimal" autocomplete="off"></label>
+          <label class="campo-l" for="n-rpm" id="l-rpm">Vueltas del motor (rpm)<input id="n-rpm" inputmode="numeric" autocomplete="off"></label>
+          <label class="campo-l" for="n-vol" id="l-vol">Volumen acumulado (m³)<input id="n-vol" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <label class="campo-l" for="n-txt" style="margin-top:10px">Detalle (opcional)<textarea id="n-txt" rows="2"></textarea></label>
+        <p class="error-form" id="n-error" hidden></p>
+        <button type="submit" class="btn pri gra" style="margin-top:10px">Guardar novedad</button>
+      </form>
+    </section>
+
+    <section class="card" id="c-mias">
+      <h2>Lo que cargaste en este celular</h2>
+      <p class="baj">Nada se borra: una carga equivocada se anula y queda tachada.</p>
+      <ul class="lista" id="mias"></ul>
+      <div class="fila-btn" style="margin-top:10px"><button type="button" class="btn pel" id="borrar-pruebas">Borrar todas mis pruebas</button></div>
+    </section>
+  </div>
+</main>
+
+<nav class="barra" aria-label="Secciones">
+  <div>
+    <button type="button" id="b-ver" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Ver</button>
+    <button type="button" id="b-cargar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Cargar</button>
+  </div>
+</nav>
+
+<script>
+/*__LOGICA__*/
+/*__SEMILLA__*/
+const DATOS = /*__DATOS__*/null;
+
+(function () {
+"use strict";
+const L = Logica, S = Semilla;
+const BOCAS = DATOS.bocas, MON = BOCAS.filter(b => b.mon);
+const CLAVE = "niveles_br_cmne_maqueta_v1";
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dos = n => String(n).padStart(2, "0");
+
+/* ---------- Guardado local (sólo para la maqueta) ---------- */
+let propias = { med: [], nov: [], nombre: "" };
+try { const g = JSON.parse(localStorage.getItem(CLAVE) || "null"); if (g && Array.isArray(g.med) && Array.isArray(g.nov)) propias = Object.assign(propias, g); } catch (e) {}
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(propias)); } catch (e) {} };
+const mediciones = () => S.mediciones.concat(propias.med);
+const novedades = () => S.novedades.concat(propias.nov);
+
+/* ---------- Fechas: siempre hora de Mendoza ---------- */
+const TZ = "America/Argentina/Mendoza";
+const fP = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hour12: false });
+function partes(t) { const p = {}; fP.formatToParts(t).forEach(x => p[x.type] = x.value); return { dia: +p.day, mes: +p.month, anio: +p.year, hora: (+p.hour) % 24, min: +p.minute }; }
+const fHora = t => { const p = partes(t); return dos(p.hora) + ":" + dos(p.min); };
+const fDia = t => { const p = partes(t); return dos(p.dia) + "/" + dos(p.mes); };
+const fFecha = t => { const p = partes(t); return dos(p.dia) + "/" + dos(p.mes) + "/" + p.anio; };
+const fDiaHora = t => fDia(t) + " " + fHora(t);
+function fEdad(min) {
+  if (min < 1) return "recién";
+  if (min < 60) return "hace " + Math.round(min) + " min";
+  if (min < 48 * 60) { const h = Math.floor(min / 60), m = Math.round(min - h * 60); return "hace " + h + " h" + (h < 6 && m ? " " + m + " min" : ""); }
+  return "hace " + Math.round(min / 1440) + " días";
+}
+const aInput = t => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const deInput = v => { const t = new Date(v).getTime(); return isFinite(t) ? t : null; };
+const fNum = n => Number(n).toLocaleString("es-AR");
+const may = s => s[0] === "<" ? s : s[0].toUpperCase() + s.slice(1);
+const lista = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " y " + a[a.length - 1];
+
+/* ---------- Íconos (SVG en línea) ---------- */
+const ICO = {
+  normal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/></svg>',
+  atencion: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L22 20H2L12 3.5z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>',
+  critico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5h8l5.5 5.5v8L16 21.5H8L2.5 16V8L8 2.5z"/><path d="M12 7.5v5.5M12 16.2v.3"/></svg>',
+  desborde: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c2.5-2.5 4.5-2.5 7 0s4.5 2.5 7 0 4-2 6 0M2 14c2.5-2.5 4.5-2.5 7 0s4.5 2.5 7 0 4-2 6 0M2 20c2.5-2.5 4.5-2.5 7 0s4.5 2.5 7 0 4-2 6 0"/></svg>',
+  sindato: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.5"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 16.8v.2"/></svg>',
+  sube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/></svg>',
+  baja: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5"/></svg>',
+  estable: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M4 12h16"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>',
+};
+const pill = (e, txt) => '<span class="pill e-' + e + '">' + ICO[e] + esc(txt || L.ROTULO[e]) + "</span>";
+
+/* ---------- Estado de la pantalla ---------- */
+const est = { vista: "ver", momento: "fin", sel: null, rango: 3, preset: "todas" };
+function finRegistro() {
+  const ts = mediciones().filter(m => !m.anulada).map(m => m.t).concat(novedades().filter(n => !n.anulada).map(n => n.t));
+  return Math.max.apply(null, ts);
+}
+const T = () => est.momento === "ahora" ? Date.now() : est.momento === "fin" ? finRegistro() : est.momento;
+const eventoAbierto = t => t >= S.evento.inicio && (S.evento.fin == null || t <= S.evento.fin);
+const resumenes = t => MON.map(b => L.resumenBoca(b, mediciones(), t, eventoAbierto(t)));
+const estVisible = r => !r.ultima ? "sindato" : r.viejo ? "sindato" : r.estado;
+
+function margenTxt(r) {
+  if (!r.ultima) return "sin mediciones";
+  if (r.estado === "desborde") return "agua en la tapa";
+  if (r.margenCm > 0) return (r.margenCm === 1 ? "falta 1 cm" : "faltan " + r.margenCm + " cm") + " para el crítico";
+  if (r.margenCm === 0) return "justo en el nivel crítico";
+  return "pasó el crítico por " + (-r.margenCm) + " cm";
+}
+function margenCorto(r) {
+  if (!r.ultima) return "sin mediciones";
+  if (r.estado === "desborde") return "agua en la tapa";
+  if (r.margenCm > 0) return (r.margenCm === 1 ? "falta 1 cm" : "faltan " + r.margenCm + " cm");
+  if (r.margenCm === 0) return "en el crítico";
+  return "pasó por " + (-r.margenCm) + " cm";
+}
+function tendTxt(r) {
+  if (!r.tend) return "";
+  const v = Math.abs(r.vel);
+  const vt = v >= 1 ? L.fmtM(v, 1) : L.fmtM(v, 2);
+  return r.tend === "estable" ? "estable" : vt + " cm/min";
+}
+
+/* ============================ TITULAR ============================ */
+function renderTitular(R, t) {
+  const vivos = R.filter(r => r.ultima && !r.viejo);
+  const des = vivos.filter(r => r.estado === "desborde"), cri = vivos.filter(r => r.estado === "critico"), ate = vivos.filter(r => r.estado === "atencion");
+  const nom = r => "BR " + r.boca.br;
+  const ult = R.filter(r => r.ultima).map(r => r.ultima.t), tUlt = ult.length ? Math.max.apply(null, ult) : null;
+  let e, h, p;
+  const cerca = () => ate.length ? " " + lista(ate.sort((a, b) => a.margenCm - b.margenCm).map(r => nom(r) + " a " + r.margenCm + " cm")) + " del crítico." : "";
+  if (!vivos.length) {
+    e = "sindato"; h = "Sin mediciones recientes";
+    p = tUlt ? "La última ronda es del " + fDia(tUlt) + " a las " + fHora(tUlt) + " (" + fEdad((t - tUlt) / 60000) + "). Con eso no se puede decir cómo está la colectora ahora." : "Todavía no hay mediciones cargadas.";
+  } else if (des.length) {
+    e = "desborde"; h = des.length === 1 ? "1 boca desbordando" : des.length + " bocas desbordando";
+    p = lista(des.map(nom)) + (des.length === 1 ? " desborda." : " desbordan.") + (cri.length ? " " + lista(cri.map(nom)) + " en nivel crítico." : "") + cerca();
+  } else if (cri.length) {
+    e = "critico"; h = cri.length === 1 ? "1 boca en nivel crítico" : cri.length + " bocas en nivel crítico";
+    p = lista(cri.map(nom)) + (cri.length === 1 ? " llegó al nivel crítico." : " llegaron al nivel crítico.") + cerca();
+  } else if (ate.length) {
+    e = "atencion"; h = ate.length === 1 ? "1 boca cerca del nivel crítico" : ate.length + " bocas cerca del nivel crítico";
+    p = cerca().trim();
+  } else {
+    const peor = vivos.slice().sort((a, b) => a.margenCm - b.margenCm)[0];
+    e = "normal"; h = "Niveles normales"; p = "La más alta es " + nom(peor) + ", a " + peor.margenCm + " cm del crítico.";
+  }
+  const P = L.estadoPlanes(novedades(), t);
+  const hd = t0 => t0 == null ? "" : fHora(t0) + (fDia(t0) !== fDia(t) ? " del " + fDia(t0) : "");
+  const txA = { inactivo: "sin activar", activo: '<span class="on">En marcha desde las ' + hd(P.A.desde) + "</span>", finalizado: "terminó a las " + hd(P.A.desde) }[P.A.estado];
+  const cau = P.B.caudal != null ? ", " + fNum(P.B.caudal) + " l/s" + (P.B.rpm != null ? " a " + fNum(P.B.rpm) + " rpm" : "") : "";
+  const txB = {
+    inactivo: "sin activar",
+    pedido: '<span class="on">Autorización pedida a las ' + hd(P.B.desde) + "</span>" + cau + ". Sin respuesta cargada.",
+    autorizado: "autorizado a las " + hd(P.B.desde) + cau + ". Motobomba todavía sin encender.",
+    rechazado: "pedido rechazado a las " + hd(P.B.desde),
+    activo: '<span class="on">Motobomba encendida desde las ' + hd(P.B.desde) + "</span>" + cau,
+    finalizado: "motobomba apagada a las " + hd(P.B.desde),
+  }[P.B.estado];
+  let pie = "";
+  if (tUlt) pie = '<p class="corte">Mediciones del ' + fDia(tUlt) + " a las " + fHora(tUlt) + (est.momento === "ahora" ? " · " + fEdad((t - tUlt) / 60000) : "") + ".</p>";
+  let av = "";
+  if (est.momento !== "ahora") av = '<p class="aviso repaso">Repaso del registro: ' + fFecha(t) + " a las " + fHora(t) + ". No es la situación de hoy.</p>";
+  else if (vivos.length < R.length && vivos.length) av = '<p class="aviso">Hay bocas sin medición reciente: ' + lista(R.filter(r => !r.ultima || r.viejo).map(nom)) + ".</p>";
+  const el = $("#titular");
+  el.className = "titular e-" + e;
+  el.innerHTML = '<div class="tit"><div class="tit-ico">' + ICO[e] + "</div><div><h2>" + esc(h) + "</h2><p>" + esc(p) + "</p></div></div>" +
+    '<ul class="planes"><li><span class="pl-n"><b>Plan A</b> · al predio Oltra por el Ramo 12</span><span>' + may(txA) + '</span></li><li><span class="pl-n"><b>Plan B</b> · motobomba al Canal Pescara</span><span>' + may(txB) + "</span></li></ul>" + pie + av;
+}
+
+/* ============================ MOMENTOS ============================ */
+function renderMomentos() {
+  const rondas = Array.from(new Set(mediciones().filter(m => !m.anulada).map(m => m.t))).sort((a, b) => a - b);
+  let h = rondas.map(t => '<button class="chip num" data-m="' + t + '" aria-pressed="' + (est.momento === t) + '">' + fDiaHora(t) + "</button>").join("");
+  h += '<button class="chip" data-m="fin" aria-pressed="' + (est.momento === "fin") + '">Último registro</button>';
+  h += '<button class="chip" data-m="ahora" aria-pressed="' + (est.momento === "ahora") + '">Ahora</button>';
+  const c = $("#momentos"); c.innerHTML = h;
+  const a = $('[aria-pressed="true"]', c); if (a) c.scrollLeft = Math.max(0, a.offsetLeft - c.clientWidth / 2 + a.offsetWidth / 2);
+}
+
+/* ============================ ESQUEMA ============================ */
+function pozoSVG(r, e) {
+  const V = L.CONFIG.VISTA_ESQUEMA_M, y0 = 16, y1 = 146, k = (y1 - y0) / V, xa = 24, xb = 62;
+  const Y = d => y0 + Math.min(Math.max(d, 0), V) * k;
+  let s = '<svg class="corte-svg e-' + e + '" viewBox="0 0 86 166" aria-hidden="true">';
+  s += '<rect class="s-fondo" x="' + xa + '" y="' + y0 + '" width="' + (xb - xa) + '" height="' + (y1 - y0) + '"/>';
+  if (r.ultima) {
+    const d = r.ultima.d;
+    if (d <= V) {
+      const yw = Y(d);
+      s += '<rect class="f-est" opacity="' + (e === "sindato" ? .45 : .85) + '" x="' + xa + '" y="' + yw.toFixed(1) + '" width="' + (xb - xa) + '" height="' + (y1 - yw).toFixed(1) + '"/>';
+      s += '<line class="st-est" stroke-width="2.5" x1="' + xa + '" x2="' + xb + '" y1="' + yw.toFixed(1) + '" y2="' + yw.toFixed(1) + '"/>';
+    } else s += '<text class="s-txt3" x="43" y="138" text-anchor="middle" font-size="8.5">más abajo</text>';
+  } else s += '<text class="s-txt3" x="43" y="86" text-anchor="middle" font-size="20" font-weight="650">?</text>';
+  for (let m = 1; m <= 2; m++) s += '<line class="s-pared" stroke-width="1" x1="' + xb + '" x2="' + (xb + 4) + '" y1="' + Y(m) + '" y2="' + Y(m) + '"/><text class="s-txt3" x="' + (xb + 6) + '" y="' + (Y(m) + 3) + '" font-size="8.5">' + m + " m</text>";
+  s += '<line class="s-pared" stroke-width="1.6" x1="' + xa + '" x2="' + xa + '" y1="' + y0 + '" y2="' + y1 + '"/><line class="s-pared" stroke-width="1.6" x1="' + xb + '" x2="' + xb + '" y1="' + y0 + '" y2="' + y1 + '"/>';
+  s += '<path class="s-pared" fill="none" stroke-width="1.2" d="M' + xa + " " + y1 + "l6 4 6-4 6 4 6-4 6 4 8-4" + '"/>';
+  s += '<line class="s-pared" stroke-width="2" x1="6" x2="80" y1="' + y0 + '" y2="' + y0 + '"/><rect class="s-fondo st-pared" x="' + (xa - 3) + '" y="' + (y0 - 5) + '" width="' + (xb - xa + 6) + '" height="5" rx="1.5" style="fill:var(--txt-2)"/>';
+  const yc = Y(r.boca.crit);
+  s += '<line class="s-crit" stroke-width="1.8" stroke-dasharray="4 3" x1="' + (xa - 6) + '" x2="' + (xb + 6) + '" y1="' + yc.toFixed(1) + '" y2="' + yc.toFixed(1) + '"/>';
+  s += '<text class="s-txt2" x="' + (xa - 7) + '" y="' + (yc + 3).toFixed(1) + '" text-anchor="end" font-size="8.5">' + L.fmtM(r.boca.crit) + "</text>";
+  s += '<text class="s-txt3" x="43" y="162" text-anchor="middle" font-size="8.5">fondo ' + L.fmtM(r.boca.prof) + " m</text></svg>";
+  return s;
+}
+function renderEsquema(R, t) {
+  $("#pozos").innerHTML = R.map(r => {
+    const e = estVisible(r), b = r.boca;
+    const rot = e === "sindato" ? (r.ultima ? "Dato viejo" : "Sin dato") : L.ROTULO[e];
+    const val = r.ultima ? L.fmtM(r.ultima.d) + " <small>m</small>" : "–";
+    let ten = "";
+    if (r.ultima && r.viejo) ten = '<span class="ten">' + fEdad(r.edadMin) + "</span>";
+    else if (r.tend) ten = '<span class="ten" title="' + (r.tend === "sube" ? "El agua sube" : r.tend === "baja" ? "El agua baja" : "Estable") + '">' + ICO[r.tend] + (r.tend === "estable" ? "" : r.tend + " ") + esc(tendTxt(r)) + "</span>";
+    return '<button type="button" class="pozo" data-br="' + b.br + '" aria-pressed="' + (est.sel === b.br) + '" aria-label="BR ' + b.br + ": " + esc(rot) + ", " + (r.ultima ? L.fmtM(r.ultima.d) + " metros de la tapa al agua, " + esc(margenTxt(r)) : "sin mediciones") + '">' +
+      '<span class="nom">BR ' + b.br + '</span><span class="plan">Plan ' + b.plan + "</span>" + pozoSVG(r, e) +
+      '<span class="val num">' + val + "</span>" + pill(e, rot) +
+      '<span class="mar">' + esc(margenCorto(r)) + "</span>" + ten +
+      '<span class="prog num">prog. ' + fNum(b.prog) + " m</span></button>";
+  }).join("");
+}
+
+/* ============================ FICHA ============================ */
+let grafPts = [];
+function grafico(r) {
+  const s = r.serie;
+  if (!s.length) return '<p class="proy">Todavía no hay mediciones de esta boca.</p>';
+  const fin = s[s.length - 1].t, ini = est.rango === "todo" ? s[0].t : fin - est.rango * 3600000;
+  const vis = s.filter(m => m.t >= ini);
+  const span = Math.max(fin - ini, 30 * 60000), x0 = ini - span * .05, x1 = fin + span * .12;
+  const W = 340, H = 214, ml = 36, mr = 10, mt = 16, mb = 32;
+  const ymax = Math.max(2.5, Math.ceil(Math.max.apply(null, vis.map(m => m.d).concat([r.boca.crit])) * 2) / 2);
+  const X = t => ml + (t - x0) / (x1 - x0) * (W - ml - mr), Y = d => mt + d / ymax * (H - mt - mb);
+  let g = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Evolución del nivel en BR ' + r.boca.br + '">';
+  for (let d = 0; d <= ymax + 1e-9; d += .5) {
+    g += '<line class="s-linea" stroke-width="1" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(d) + '" y2="' + Y(d) + '"/>';
+    g += '<text class="s-txt3 num" x="' + (ml - 5) + '" y="' + (Y(d) + 3.5) + '" text-anchor="end" font-size="10">' + (d === 0 ? "tapa" : L.fmtM(d, 1)) + "</text>";
+  }
+  const pasos = [15, 30, 60, 120, 180, 360, 720, 1440].map(m => m * 60000), OFF = 3 * 3600000;
+  const paso = pasos.find(p => (x1 - x0) / p <= 6) || pasos[pasos.length - 1];
+  let primero = true;
+  for (let t = Math.ceil((x0 - OFF) / paso) * paso + OFF; t <= x1; t += paso) {
+    const x = X(t), p = partes(t);
+    g += '<line class="s-linea" stroke-width="1" x1="' + x + '" x2="' + x + '" y1="' + (H - mb) + '" y2="' + (H - mb + 4) + '"/>';
+    g += '<text class="s-txt3 num" x="' + x + '" y="' + (H - mb + 15) + '" text-anchor="middle" font-size="10">' + fHora(t) + "</text>";
+    if (primero || (p.hora === 0 && p.min === 0)) g += '<text class="s-txt3 num" x="' + x + '" y="' + (H - mb + 26) + '" text-anchor="middle" font-size="9.5">' + fDia(t) + "</text>";
+    primero = false;
+  }
+  const tramos = []; let act = [];
+  vis.forEach((m, i) => { if (i && m.t - vis[i - 1].t > 6 * 3600000) { tramos.push(act); act = []; } act.push(m); });
+  if (act.length) tramos.push(act);
+  tramos.forEach(tr => {
+    const pts = tr.map(m => X(m.t).toFixed(1) + "," + Y(m.d).toFixed(1));
+    if (tr.length > 1) {
+      g += '<polygon class="f-inst" opacity=".12" points="' + pts.join(" ") + " " + X(tr[tr.length - 1].t).toFixed(1) + "," + Y(ymax) + " " + X(tr[0].t).toFixed(1) + "," + Y(ymax) + '"/>';
+      g += '<polyline class="s-inst" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + pts.join(" ") + '"/>';
+    }
+  });
+  const yc = Y(r.boca.crit);
+  g += '<line class="s-crit" stroke-width="1.6" stroke-dasharray="5 4" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + yc + '" y2="' + yc + '"/>';
+  g += '<text class="s-txt2" x="' + (ml + 4) + '" y="' + (yc - 4) + '" font-size="10">nivel crítico ' + L.fmtM(r.boca.crit) + " m</text>";
+  g += '<line id="g-cruz" class="s-pared" stroke-width="1" x1="0" x2="0" y1="' + mt + '" y2="' + (H - mb) + '" visibility="hidden"/>';
+  grafPts = vis.map(m => ({ x: X(m.t), y: Y(m.d), m }));
+  grafPts.forEach((p, i) => { g += '<circle class="f-inst st-card" stroke-width="2" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (i === grafPts.length - 1 ? 5 : 4) + '"/>'; });
+  const u = grafPts[grafPts.length - 1];
+  if (u) g += '<text class="s-txt num m-halo" style="stroke:var(--card)" x="' + Math.min(u.x + 8, W - mr - 2) + '" y="' + (u.y + (u.y < mt + 16 ? 14 : -8)) + '" text-anchor="' + (u.x + 40 > W - mr ? "end" : "start") + '" font-size="11.5" font-weight="650">' + L.fmtM(u.m.d) + " m</text>";
+  g += '<text class="s-txt3" x="' + ml + '" y="10" font-size="9.5">metros de la tapa al agua (más arriba = más lleno)</text>';
+  return '<div class="graf" id="graf">' + g + '</svg><div class="tip" id="g-tip" hidden></div></div>';
+}
+function renderFicha(R, t) {
+  const r = R.find(x => x.boca.br === est.sel) || R[0], b = r.boca, e = estVisible(r);
+  let proy = "";
+  if (r.ultima && !r.viejo) {
+    if (r.eta != null) proy = "<b>Si sigue subiendo a este ritmo, llega al nivel crítico en unos " + (r.eta < 1 ? "menos de 1" : Math.round(r.eta)) + " min.</b> Es una proyección con las dos últimas mediciones, no una medición.";
+    else if (r.estado === "critico" || r.estado === "desborde") proy = "<b>Corresponde pedir el Plan " + b.plan + ".</b> " + (b.plan === "A" ? "Derivación al predio Oltra por el Ramo 12." : "Motobomba al Canal Pescara: requiere autorización del Subdelegado del Río Mendoza.");
+    else if (r.tend === "baja") proy = "El agua viene bajando.";
+  }
+  const filas = r.serie.slice().reverse().slice(0, 12).map(m => {
+    const mc = L.margenCm(m.d, b.crit);
+    return "<tr><td>" + fDia(m.t) + " " + fHora(m.t) + '</td><td class="n">' + L.fmtM(m.d) + '</td><td class="n">' + L.fmtM(mc / 100) + "</td><td>" + pill(L.estado(m.d, b.crit, m.des)) + "</td><td>" + esc(m.por) + (m.obs ? " · " + esc(m.obs) : "") + "</td></tr>";
+  }).join("");
+  $("#ficha").innerHTML =
+    '<div class="ficha-cab"><div><h2>BR ' + b.br + " · " + esc(b.ubic || "") + "</h2><p>Boca " + b.mslink + " de AySAM · progresiva " + fNum(b.prog) + " m · dispara el Plan " + b.plan + "</p></div>" + pill(e, e === "sindato" ? (r.ultima ? "Dato viejo" : "Sin dato") : null) + "</div>" +
+    '<dl class="datos"><div><dt>De la tapa al agua</dt><dd class="num">' + (r.ultima ? L.fmtM(r.ultima.d) + " m" : "–") + (r.ultima ? " <small>" + fHora(r.ultima.t) + "</small>" : "") + "</dd></div>" +
+    '<div><dt>Nivel crítico</dt><dd class="num">' + L.fmtM(b.crit) + " m</dd></div>" +
+    '<div><dt>Margen</dt><dd class="num">' + (r.ultima ? (r.margenCm > 0 ? r.margenCm + " cm" : r.margenCm === 0 ? "0 cm" : "−" + (-r.margenCm) + " cm") : "–") + "</dd></div>" +
+    '<div><dt>Agua sobre el fondo</dt><dd class="num">' + (r.ultima ? L.fmtM(b.prof - r.ultima.d) + " m <small>de " + L.fmtM(b.prof) + "</small>" : "–") + "</dd></div></dl>" +
+    (proy ? '<p class="proy">' + proy + "</p>" : "") +
+    '<div class="chips" id="rangos">' + [[3, "Últimas 3 h"], [24, "Últimas 24 h"], ["todo", "Todo"]].map(x => '<button class="chip" data-r="' + x[0] + '" aria-pressed="' + (String(est.rango) === String(x[0])) + '">' + x[1] + "</button>").join("") + "</div>" +
+    grafico(r) +
+    '<div class="tabla"><table><thead><tr><th>Cuándo</th><th class="n">Medido</th><th class="n">Δ</th><th>Estado</th><th>Cargó</th></tr></thead><tbody>' + (filas || '<tr><td colspan="5">Sin mediciones.</td></tr>') + "</tbody></table></div>";
+  const caja = $("#graf");
+  if (caja) {
+    const svg = $("svg", caja), tip = $("#g-tip"), cruz = $("#g-cruz");
+    const mover = ev => {
+      const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * 340;
+      let best = null; grafPts.forEach(p => { if (!best || Math.abs(p.x - x) < Math.abs(best.x - x)) best = p; });
+      if (!best) return;
+      cruz.setAttribute("x1", best.x); cruz.setAttribute("x2", best.x); cruz.setAttribute("visibility", "visible");
+      const mc = L.margenCm(best.m.d, b.crit);
+      tip.textContent = fDiaHora(best.m.t) + " · " + L.fmtM(best.m.d) + " m · " + (mc > 0 ? "faltan " + mc + " cm" : mc === 0 ? "en el crítico" : "pasó por " + (-mc) + " cm");
+      tip.hidden = false;
+      const px = best.x / 340 * rc.width, mit = tip.offsetWidth / 2;
+      tip.style.left = Math.min(Math.max(px, mit + 2), rc.width - mit - 2) + "px";
+    };
+    svg.addEventListener("pointermove", mover); svg.addEventListener("pointerdown", mover);
+    svg.addEventListener("pointerleave", () => { tip.hidden = true; cruz.setAttribute("visibility", "hidden"); });
+  }
+}
+
+/* ============================ MAPA ============================ */
+const LAT0 = -32.89, LON0 = -68.68, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KY = 110574;
+const mx = lon => (lon - LON0) * KX, my = lat => -(lat - LAT0) * KY;
+const mapa = { cx: 0, cy: 0, mpp: null, W: 340, H: 300 };
+const PA = DATOS.planes.A, PB = DATOS.planes.B;
+function encuadrar(preset) {
+  const pt = b => [b.lon, b.lat];
+  let pts;
+  if (preset === "oeste") pts = BOCAS.filter(b => b.br <= 12).map(pt);
+  else if (preset === "br33") pts = BOCAS.filter(b => b.br >= 31 && b.br <= 35).map(pt);
+  else if (preset === "planes") pts = MON.map(pt).concat(PA.ruta, [[PA.oltra.lon, PA.oltra.lat], [PB.motobomba.lon, PB.motobomba.lat]]);
+  else pts = MON.map(pt);
+  const xs = pts.map(p => mx(p[0])), ys = pts.map(p => my(p[1]));
+  const xa = Math.min.apply(null, xs), xb = Math.max.apply(null, xs), ya = Math.min.apply(null, ys), yb = Math.max.apply(null, ys);
+  const mg = preset === "planes" ? 34 : 42;
+  mapa.cx = (xa + xb) / 2; mapa.cy = (ya + yb) / 2;
+  mapa.mpp = Math.max((xb - xa) / (mapa.W - 2 * mg), (yb - ya) / (mapa.H - 2 * mg), .35);
+}
+function renderMapa(R) {
+  const svg = $("#mapa");
+  const W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 340), H = W < 520 ? 300 : 380;
+  const cambio = W !== mapa.W || H !== mapa.H; mapa.W = W; mapa.H = H;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.style.height = H + "px";
+  if (mapa.mpp == null || (cambio && est.preset)) encuadrar(est.preset || "todas");
+  const sx = x => (x - mapa.cx) / mapa.mpp + W / 2, sy = y => (y - mapa.cy) / mapa.mpp + H / 2;
+  const P = p => [sx(mx(p[0])), sy(my(p[1]))];
+  const linea = c => c.map(p => { const q = P(p); return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ");
+  const enVista = (q, m) => q[0] > (m || 0) && q[0] < W - (m || 0) && q[1] > (m || 0) && q[1] < H - (m || 0);
+  const cajas = [];
+  const libre = c => !cajas.some(k => c[0] < k[2] && c[2] > k[0] && c[1] < k[3] && c[3] > k[1]);
+  const rotulo = (x, y, txt, cls, fs, anc, peso) => {
+    const w = txt.length * fs * .56, xa = anc === "middle" ? x - w / 2 : anc === "end" ? x - w : x;
+    const c = [xa - 2, y - fs, xa + w + 2, y + 3];
+    if (c[0] < 2 || c[2] > W - 2 || c[1] < 2 || c[3] > H - 2 || !libre(c)) return "";
+    cajas.push(c);
+    return '<text class="' + cls + ' m-halo" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + fs + '" text-anchor="' + anc + '"' + (peso ? ' font-weight="' + peso + '"' : "") + ">" + esc(txt) + "</text>";
+  };
+  let g = '<rect class="m-bg" width="' + W + '" height="' + H + '"/>';
+  let post = "";
+  // Ramo 12 (canal de riego)
+  PA.ramo12.forEach(l => { g += '<polyline class="m-ramo" fill="none" stroke-width="1.6" opacity=".8" points="' + linea(l) + '"/>'; });
+  // Calles
+  DATOS.calles.forEach(c => { g += '<polyline class="m-calle-b" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="' + (c.k <= 3 ? 6 : 4.5) + '" points="' + linea(c.c) + '"/>'; });
+  DATOS.calles.forEach(c => { g += '<polyline class="m-calle" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="' + (c.k <= 3 ? 4 : 2.8) + '" points="' + linea(c.c) + '"/>'; });
+  // Recorrido del Plan A
+  g += '<polyline class="s-inst" fill="none" stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round" points="' + linea(PA.ruta) + '"/>';
+  // Colectora BR 8 → BR 40
+  const col = BOCAS.map(b => [b.lon, b.lat]);
+  g += '<polyline class="m-halo" fill="none" style="stroke-width:6px" stroke-linejoin="round" stroke-linecap="round" points="' + linea(col) + '"/>';
+  g += '<polyline class="m-col" fill="none" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" points="' + linea(col) + '"/>';
+  // Marcadores de las bocas monitoreadas (se dibujan al final, pero reservan lugar antes que los rótulos)
+  const puestos = [];
+  const orden = R.slice().sort((a, b) => L.GRAVEDAD[estVisible(a)] - L.GRAVEDAD[estVisible(b)]);
+  orden.slice().reverse().forEach(r => {
+    const q = P([r.boca.lon, r.boca.lat]); let d = [0, 0];
+    const choca = o => puestos.some(k => Math.hypot(q[0] + o[0] - k[0], q[1] + o[1] - k[1]) < 26);
+    if (choca(d)) d = [[0, -28], [0, 28], [-26, -22], [26, -22], [0, -52], [0, 52]].find(o => !choca(o)) || [0, -28];
+    r._q = q; r._c = [q[0] + d[0], q[1] + d[1]]; puestos.push(r._c);
+    cajas.push([r._c[0] - 12, r._c[1] - 12, r._c[0] + 12, r._c[1] + 12]);
+  });
+  // Bocas sin monitoreo
+  BOCAS.filter(b => !b.mon).forEach(b => {
+    const q = P([b.lon, b.lat]); if (!enVista(q, -6) || mapa.mpp > 12) return;
+    g += '<circle class="f-card s-pared" stroke-width="1.3" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + (mapa.mpp < 3 ? 3.4 : 2.4) + '"/>';
+    if (mapa.mpp < 1.6) post += rotulo(q[0], q[1] + 15, String(b.br), "s-txt3 num", 10, "middle");
+  });
+  // Puntos de los planes
+  const qO = P([PA.oltra.lon, PA.oltra.lat]), qM = P([PB.motobomba.lon, PB.motobomba.lat]);
+  if (enVista(qO, -10)) { g += '<rect class="f-inst st-card" stroke-width="2" x="' + (qO[0] - 7) + '" y="' + (qO[1] - 7) + '" width="14" height="14" rx="2"/>'; cajas.push([qO[0] - 9, qO[1] - 9, qO[0] + 9, qO[1] + 9]); post += rotulo(qO[0] - 12, qO[1] + 4, "Predio Oltra · Plan A", "s-txt", 11, "end", 650) || rotulo(qO[0], qO[1] + 22, "Predio Oltra · Plan A", "s-txt", 11, "middle", 650); }
+  if (enVista(qM, -10)) { g += '<path class="f-inst st-card" stroke-width="2" stroke-linejoin="round" d="M' + qM[0] + " " + (qM[1] - 9) + "l9 16h-18z" + '"/>'; cajas.push([qM[0] - 10, qM[1] - 10, qM[0] + 10, qM[1] + 9]); post += rotulo(qM[0] + 13, qM[1] + 4, "Motobomba · Plan B", "s-txt", 11, "start", 650) || rotulo(qM[0], qM[1] + 22, "Motobomba · Plan B", "s-txt", 11, "middle", 650); }
+  // Rótulo del recorrido del Plan A: el punto del recorrido en vista más cercano al centro
+  let mejor = null;
+  for (let i = 0; i < PA.ruta.length - 1; i++) for (let k = 1; k < 12; k++) {
+    const a = PA.ruta[i], b = PA.ruta[i + 1], q = P([a[0] + (b[0] - a[0]) * k / 12, a[1] + (b[1] - a[1]) * k / 12]);
+    if (!enVista(q, 50)) continue;
+    const dd = Math.hypot(q[0] - W / 2, q[1] - H / 2); if (!mejor || dd < mejor.d) mejor = { q, d: dd };
+  }
+  if (mejor) post += rotulo(mejor.q[0] + 8, mejor.q[1] - 6, "Plan A → predio Oltra", "s-txt2", 10.5, "start", 650);
+  // El Paramillo
+  const qF = P(col[col.length - 1]);
+  if (enVista(qF, 6)) post += rotulo(qF[0] + 8, qF[1] + 16, "→ El Paramillo", "s-txt2", 10.5, "start", 650);
+  // Nombres de calles: tramo más largo en vista de cada una
+  const porNombre = {};
+  DATOS.calles.forEach(c => { if (!c.n) return; for (let i = 0; i < c.c.length - 1; i++) {
+    const a = P(c.c[i]), b = P(c.c[i + 1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!enVista(m, 24)) continue;
+    const len = Math.hypot(a[0] - b[0], a[1] - b[1]); if (!porNombre[c.n] || len > porNombre[c.n].len) porNombre[c.n] = { m, len };
+  } });
+  Object.keys(porNombre).sort((a, b) => porNombre[b].len - porNombre[a].len).forEach(n => { const m = porNombre[n].m; post += rotulo(m[0], m[1] - 6, n, "s-txt3", 10.5, "middle"); });
+  g += post;
+  // Marcadores monitoreados
+  orden.forEach(r => {
+    const e = estVisible(r), q = r._q, c = r._c, b = r.boca, claro = e === "atencion" || e === "sindato";
+    let m = '<g class="mk e-' + e + '" data-br="' + b.br + '" role="button" tabindex="0" aria-label="BR ' + b.br + ", " + L.ROTULO[e] + '">';
+    if (c[0] !== q[0] || c[1] !== q[1]) m += '<line class="s-pared" stroke-width="1.4" x1="' + q[0].toFixed(1) + '" y1="' + q[1].toFixed(1) + '" x2="' + c[0].toFixed(1) + '" y2="' + c[1].toFixed(1) + '"/><circle class="f-est st-card" stroke-width="1.2" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="3"/>';
+    if (e === "critico" || e === "desborde") m += '<circle class="f-est" opacity=".28" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="15"/>';
+    if (est.sel === b.br) m += '<circle fill="none" class="s-pared" style="stroke:var(--txt)" stroke-width="2" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="13.5"/>';
+    m += '<circle class="f-est st-card" stroke-width="2" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="10.5"/>';
+    m += '<text x="' + c[0].toFixed(1) + '" y="' + (c[1] + 3.8).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700" fill="' + (claro ? "#0F1F2C" : "#FFFFFF") + '">' + b.br + "</text></g>";
+    g += m;
+  });
+  // Escala y norte
+  const largo = [20, 50, 100, 200, 500, 1000, 2000, 5000].filter(l => l / mapa.mpp <= 96).pop() || 20, lp = largo / mapa.mpp;
+  g += '<g><rect class="f-card" opacity=".85" x="8" y="' + (H - 26) + '" width="' + (lp + 12) + '" height="20" rx="5"/><path class="s-pared" fill="none" stroke-width="1.5" d="M14 ' + (H - 14) + "v4h" + lp.toFixed(1) + "v-4" + '"/><text class="s-txt2 num" x="' + (14 + lp / 2) + '" y="' + (H - 13) + '" text-anchor="middle" font-size="10">' + (largo >= 1000 ? largo / 1000 + " km" : largo + " m") + "</text></g>";
+  g += '<g><circle class="f-card" opacity=".85" cx="' + (W - 22) + '" cy="22" r="13"/><path class="s-pared" style="fill:var(--txt-2)" stroke="none" d="M' + (W - 22) + " 11l5 12h-10z" + '"/><text class="s-txt2" x="' + (W - 22) + '" y="33" text-anchor="middle" font-size="8.5" font-weight="650">N</text></g>';
+  svg.innerHTML = g;
+  $$("#presets .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.p === est.preset)));
+  $("#leyenda").innerHTML =
+    ["normal", "atencion", "critico", "desborde", "sindato"].map(e => '<span class="e-' + e + '"><i style="width:12px;height:12px;border-radius:50%;background:var(--c)"></i>' + (e === "sindato" ? "Sin dato reciente" : L.ROTULO[e]) + "</span>").join("") +
+    '<span><i style="width:18px;height:3px;background:var(--cloaca)"></i>Colectora (BR 8 a BR 40)</span>' +
+    '<span><i style="width:18px;border-top:2px dashed var(--inst)"></i>Recorrido del Plan A</span>' +
+    '<span><i style="width:18px;height:2px;background:var(--agua)"></i>Ramo 12</span>' +
+    '<span><i style="width:8px;height:8px;border-radius:50%;border:1.3px solid var(--txt-2)"></i>Otras bocas</span>';
+}
+function mapaInteraccion() {
+  const svg = $("#mapa"); let arr = null, movio = false;
+  svg.addEventListener("pointerdown", ev => { arr = { x: ev.clientX, y: ev.clientY, cx: mapa.cx, cy: mapa.cy, id: ev.pointerId }; movio = false; });
+  svg.addEventListener("pointermove", ev => {
+    if (!arr || ev.pointerId !== arr.id) return;
+    const dx = ev.clientX - arr.x, dy = ev.clientY - arr.y;
+    if (!movio && Math.hypot(dx, dy) < 6) return;
+    if (!movio) { movio = true; svg.classList.add("arr"); try { svg.setPointerCapture(ev.pointerId); } catch (e) {} }
+    mapa.cx = arr.cx - dx * mapa.mpp; mapa.cy = arr.cy - dy * mapa.mpp; est.preset = null; renderMapa(resumenes(T()));
+  });
+  const fin = () => { arr = null; svg.classList.remove("arr"); };
+  svg.addEventListener("pointerup", fin); svg.addEventListener("pointercancel", fin);
+  const elegir = ev => { if (movio) { movio = false; return; } const m = ev.target.closest(".mk"); if (m) seleccionar(+m.dataset.br, true); };
+  svg.addEventListener("click", elegir);
+  svg.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { const m = ev.target.closest(".mk"); if (m) { ev.preventDefault(); seleccionar(+m.dataset.br, true); } } });
+  const zoom = f => { mapa.mpp = Math.min(Math.max(mapa.mpp * f, .3), 45); est.preset = null; renderMapa(resumenes(T())); };
+  $("#z-mas").addEventListener("click", () => zoom(.6)); $("#z-menos").addEventListener("click", () => zoom(1 / .6));
+  $("#presets").addEventListener("click", ev => { const c = ev.target.closest(".chip"); if (!c) return; est.preset = c.dataset.p; encuadrar(est.preset); renderMapa(resumenes(T())); });
+  let rz = null; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (est.vista === "ver") renderMapa(resumenes(T())); }, 150); });
+}
+
+/* ============================ NOVEDADES Y PLANILLA ============================ */
+function renderNovedades(t) {
+  const ns = novedades().slice().sort((a, b) => b.t - a.t);
+  $("#novedades").innerHTML = ns.map(n => {
+    const post = n.t > t, extra = [];
+    if (n.caudal != null) extra.push(fNum(n.caudal) + " l/s"); if (n.rpm != null) extra.push(fNum(n.rpm) + " rpm"); if (n.vol != null) extra.push(fNum(n.vol) + " m³ acumulados");
+    return '<li class="' + (post ? "fut" : "") + '"><time class="num">' + fHora(n.t) + "<small>" + fDia(n.t) + (n.aprox ? " aprox." : "") + "</small></time><div><p>" + (n.anulada ? "<s>" : "") + esc(n.txt) + (n.anulada ? "</s> (anulada)" : "") + "</p>" +
+      '<span class="quien">' + (extra.length ? esc(extra.join(" · ")) + " · " : "") + esc(n.por) + (post ? " · posterior al momento que estás viendo" : "") + "</span></div></li>";
+  }).join("") || "<li><span></span><p>Sin novedades cargadas.</p></li>";
+}
+function filasPlanilla() {
+  const out = [];
+  mediciones().slice().sort((a, b) => b.t - a.t || a.br - b.br).forEach(m => {
+    const b = MON.find(x => x.br === m.br); if (!b) return;
+    out.push({ m, b, c: [fFecha(m.t), fHora(m.t), "BR N.º " + b.br, fNum(b.prog), L.fmtM(b.crit), L.fmtM(m.d), L.fmtM(L.delta(m.d, b.crit)), b.plan, (m.des ? "Desbordando. " : "") + (m.obs || "") + (m.anulada ? " (anulada)" : "")] });
+  });
+  return out;
+}
+const COLS = ["Fecha", "Hora", "Boca de registro", "Progresiva (m)", "Nivel líquido crítico estimado (m)", "Nivel líquido medido (m)", "Δ para activación de Plan", "Plan", "Observaciones"];
+function renderPlanilla() {
+  const f = filasPlanilla();
+  $("#planilla").innerHTML = "<table><thead><tr>" + COLS.map((c, i) => '<th class="' + (i >= 3 && i <= 6 ? "n" : "") + '">' + c + "</th>").join("") + "</tr></thead><tbody>" +
+    f.map(x => '<tr class="' + (x.m.anulada ? "anul" : "") + '">' + x.c.map((v, i) => '<td class="' + (i >= 3 && i <= 6 ? "n" : "") + '">' + esc(v) + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
+}
+$("#copiar-planilla").addEventListener("click", ev => {
+  const txt = [COLS.join("\t")].concat(filasPlanilla().map(x => x.c.join("\t"))).join("\n"), b = ev.currentTarget;
+  const listo = ok => { b.textContent = ok ? "Copiada" : "No se pudo copiar"; setTimeout(() => b.textContent = "Copiar tabla", 2200); };
+  try { navigator.clipboard.writeText(txt).then(() => listo(true), () => listo(false)); } catch (e) { listo(false); }
+});
+
+/* ============================ VISTA VER ============================ */
+function renderVer() {
+  const t = T(), R = resumenes(t);
+  if (est.sel == null) est.sel = R.slice().sort((a, b) => L.GRAVEDAD[b.estado] - L.GRAVEDAD[a.estado] || (a.margenCm ?? 1e9) - (b.margenCm ?? 1e9))[0].boca.br;
+  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderNovedades(t); renderPlanilla();
+}
+function seleccionar(br, irAFicha) {
+  est.sel = br; const R = resumenes(T()); renderEsquema(R, T()); renderFicha(R, T()); renderMapa(R);
+  if (irAFicha) $("#ficha").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("#momentos").addEventListener("click", ev => { const c = ev.target.closest(".chip"); if (!c) return; const m = c.dataset.m; est.momento = m === "fin" || m === "ahora" ? m : +m; renderVer(); });
+$("#pozos").addEventListener("click", ev => { const p = ev.target.closest(".pozo"); if (p) seleccionar(+p.dataset.br, false); });
+$("#ficha").addEventListener("click", ev => { const c = ev.target.closest("#rangos .chip"); if (!c) return; est.rango = c.dataset.r === "todo" ? "todo" : +c.dataset.r; renderFicha(resumenes(T()), T()); });
+
+/* ============================ VISTA CARGAR ============================ */
+const TIPOS = [
+  ["a_inicio", "Plan A: empieza la derivación", "A"], ["a_fin", "Plan A: termina la derivación", "A"],
+  ["b_pedido", "Plan B: se pide autorización", "B"], ["b_autorizado", "Plan B: autorizado", "B"], ["b_rechazado", "Plan B: rechazado", "B0"],
+  ["b_encendido", "Plan B: se enciende la motobomba", "B"], ["b_caudal", "Plan B: cambia el caudal", "B"], ["b_apagado", "Plan B: se apaga la motobomba", "B0"],
+  ["desborde", "Desborde en la vía pública", ""], ["aviso", "Otra novedad", ""],
+];
+function previa(br, t) { const s = L.serie(mediciones(), br, t); return s[s.length - 1] || null; }
+function renderFilas() {
+  $("#filas").innerHTML = MON.map(b =>
+    '<div class="fila" data-br="' + b.br + '"><label class="quien" for="in-' + b.br + '"><b>BR ' + b.br + "</b><span>" + esc(b.ubic) + '</span></label>' +
+    '<div class="medida"><input id="in-' + b.br + '" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="an-' + b.br + '"><span>m</span></div>' +
+    '<div class="antes num" id="an-' + b.br + '"></div><div class="vivo" id="vi-' + b.br + '" aria-live="polite"></div>' +
+    '<div class="extra"><label class="chk" for="des-' + b.br + '"><input type="checkbox" id="des-' + b.br + '">Está desbordando</label><input type="text" id="obs-' + b.br + '" placeholder="Nota (opcional)" aria-label="Nota de BR ' + b.br + '"></div></div>').join("");
+  actualizarAntes();
+}
+function horaRonda() { return deInput($("#r-hora").value) ?? Date.now(); }
+function actualizarAntes() {
+  const t = horaRonda();
+  MON.forEach(b => { const p = previa(b.br, t); $("#an-" + b.br).textContent = p ? "Antes: " + L.fmtM(p.d) + " m · " + fDiaHora(p.t) + " · crítico " + L.fmtM(b.crit) + " m" : "Sin medición anterior · crítico " + L.fmtM(b.crit) + " m"; revisar(b); });
+}
+function revisar(b) {
+  const inp = $("#in-" + b.br), d = L.parseNumero(inp.value), des = $("#des-" + b.br).checked, t = horaRonda();
+  const av = L.validar(d, b, previa(b.br, t), t, Date.now()), err = av.some(a => a.nivel === "error");
+  inp.classList.toggle("mal", err);
+  let h = "";
+  if (d != null && !err) { const e = L.estado(d, b.crit, des), mc = L.margenCm(d, b.crit); h += pill(e, L.ROTULO[e] + " · " + (e === "desborde" ? "avisar ya" : mc > 0 ? "faltan " + mc + " cm" : mc === 0 ? "justo en el crítico" : "pasó por " + (-mc) + " cm")); }
+  h += av.map(a => '<span class="msj ' + (a.nivel === "error" ? "err" : "") + '">' + esc(a.txt) + "</span>").join("");
+  $("#vi-" + b.br).innerHTML = h;
+  return { d, des, err };
+}
+$("#filas").addEventListener("input", ev => { const f = ev.target.closest(".fila"); if (f) revisar(MON.find(b => b.br === +f.dataset.br)); });
+$("#filas").addEventListener("change", ev => { const f = ev.target.closest(".fila"); if (f) revisar(MON.find(b => b.br === +f.dataset.br)); });
+$("#r-hora").addEventListener("change", actualizarAntes);
+
+function botonesMensaje(txt) {
+  return '<pre class="msg" id="msg-txt">' + esc(txt) + '</pre><div class="fila-btn"><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Abrir WhatsApp</a>' +
+    '<button type="button" class="btn" data-copiar>Copiar mensaje</button></div>';
+}
+function mostrarListo(titulo, cuerpo, txt, alVisor) {
+  const c = $("#c-listo");
+  c.innerHTML = '<div class="ok">' + ICO.ok + esc(titulo) + "</div>" + cuerpo + '<p class="rot" style="margin-top:14px">Mensaje para el grupo</p>' + botonesMensaje(txt) +
+    '<div class="fila-btn" style="margin-top:8px"><button type="button" class="btn" data-otra>Cargar otra</button><button type="button" class="btn" data-visor>Ver en el visor</button></div>';
+  c.hidden = false; $("#c-ronda").hidden = true; $("#c-nov").hidden = true;
+  c._alVisor = alVisor; renderMias(); c.scrollIntoView({ block: "start" });
+}
+$("#c-listo").addEventListener("click", ev => {
+  const c = $("#c-listo");
+  if (ev.target.closest("[data-copiar]")) {
+    const b = ev.target.closest("[data-copiar]"), txt = $("#msg-txt").textContent;
+    const fin = ok => { b.textContent = ok ? "Copiado" : "Mantené apretado el texto para copiarlo"; };
+    try { navigator.clipboard.writeText(txt).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); }
+  } else if (ev.target.closest("[data-otra]")) { volverACargar(); }
+  else if (ev.target.closest("[data-visor]")) { volverACargar(); if (c._alVisor != null) est.momento = c._alVisor; irA("ver"); }
+});
+function volverACargar() {
+  $("#c-listo").hidden = true; $("#c-ronda").hidden = false; $("#c-nov").hidden = false;
+  $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now()); renderFilas(); renderMias();
+}
+
+$("#f-ronda").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const errEl = $("#r-error"), t = horaRonda(), nombre = $("#r-nombre").value.trim();
+  const fallo = (txt, foco) => { errEl.textContent = txt; errEl.hidden = false; if (foco) foco.focus(); };
+  errEl.hidden = true;
+  if (!nombre) return fallo("Falta tu nombre.", $("#r-nombre"));
+  const items = []; let malo = null;
+  MON.forEach(b => { const r = revisar(b); if (r.err) malo = malo || $("#in-" + b.br); else if (r.d != null) items.push({ br: b.br, d: r.d, des: r.des, obs: $("#obs-" + b.br).value.trim() }); else if (r.des) items.push({ br: b.br, d: 0, des: true, obs: $("#obs-" + b.br).value.trim() }); });
+  if (malo) return fallo("Hay un valor que no se puede guardar. Corregilo o borralo.", malo);
+  if (!items.length) return fallo("Cargá al menos una boca.", $("#in-" + MON[0].br));
+  if (items.some(it => propias.med.some(m => !m.anulada && m.br === it.br && m.t === t))) return fallo("Ya cargaste esa boca para esa misma hora. Cambiá la hora o anulá la carga anterior.");
+  propias.nombre = nombre;
+  items.forEach(it => propias.med.push({ id: "p" + t + "-" + it.br + "-" + Date.now(), t, br: it.br, d: it.d, des: it.des, obs: it.obs, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false, cargado: Date.now() }));
+  guardar();
+  const txt = L.mensajeRonda(partes(t), items, MON);
+  const cuerpo = '<ul class="lista">' + items.map(it => { const b = MON.find(x => x.br === it.br), e = L.estado(it.d, b.crit, it.des); return "<li><span><b>BR " + it.br + '</b> · <span class="num">' + L.fmtM(it.d) + " m</span></span>" + pill(e) + "</li>"; }).join("") + "</ul>";
+  mostrarListo("Ronda guardada · " + fHora(t), cuerpo, txt, Math.abs(Date.now() - t) < 10 * 60000 ? "ahora" : t);
+});
+
+function camposNovedad() {
+  const tp = TIPOS.find(x => x[0] === $("#n-tipo").value) || TIPOS[0];
+  $("#l-caudal").hidden = tp[2] !== "B"; $("#l-rpm").hidden = tp[2] !== "B"; $("#l-vol").hidden = tp[2] !== "A";
+}
+$("#n-tipo").addEventListener("change", camposNovedad);
+$("#f-nov").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const errEl = $("#n-error"); errEl.hidden = true;
+  const nombre = $("#r-nombre").value.trim() || propias.nombre;
+  if (!nombre) { errEl.textContent = "Falta tu nombre (arriba, en la ronda)."; errEl.hidden = false; $("#r-nombre").focus(); return; }
+  const tp = TIPOS.find(x => x[0] === $("#n-tipo").value), t = deInput($("#n-hora").value) ?? Date.now();
+  const num = (id, lab) => { const el = $(id); if (el.closest("label").hidden) return null; const v = L.parseNumero(el.value); if (v != null && (!isFinite(v) || v < 0)) throw new Error(lab + ": no es un número válido."); return v; };
+  let caudal, rpm, vol;
+  try { caudal = num("#n-caudal", "Caudal"); rpm = num("#n-rpm", "Vueltas del motor"); vol = num("#n-vol", "Volumen"); } catch (e) { errEl.textContent = e.message; errEl.hidden = false; return; }
+  const det = $("#n-txt").value.trim(), txtNov = tp[1] + "." + (det ? " " + det : "");
+  propias.nombre = nombre;
+  const n = { id: "pn" + Date.now(), t, tipo: tp[0], txt: txtNov, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false };
+  if (caudal != null) n.caudal = caudal; if (rpm != null) n.rpm = rpm; if (vol != null) n.vol = vol;
+  propias.nov.push(n); guardar();
+  const p = partes(t), extra = [];
+  if (caudal != null) extra.push("Caudal " + fNum(caudal) + " l/s" + (rpm != null ? " a " + fNum(rpm) + " rpm" : "")); else if (rpm != null) extra.push(fNum(rpm) + " rpm");
+  if (vol != null) extra.push("Volumen acumulado " + fNum(vol) + " m³");
+  const msg = dos(p.dia) + "/" + dos(p.mes) + "/" + p.anio + "\n" + dos(p.hora) + ":" + dos(p.min) + "h\n\n" + tp[1] + "." + (extra.length ? "\n" + extra.join(". ") + "." : "") + (det ? "\n" + det : "");
+  $("#f-nov").reset(); camposNovedad();
+  mostrarListo("Novedad guardada · " + fHora(t), "", msg, Math.abs(Date.now() - t) < 10 * 60000 ? "ahora" : "fin");
+});
+
+function renderMias() {
+  const it = [];
+  const rondas = {}; propias.med.forEach(m => { (rondas[m.t] = rondas[m.t] || []).push(m); });
+  Object.keys(rondas).forEach(t => { const ms = rondas[t]; it.push({ t: +t, k: "r" + t, anul: ms.every(m => m.anulada), txt: "Ronda " + fDiaHora(+t) + " · " + ms.map(m => "BR " + m.br + ": " + L.fmtM(m.d)).join(" · ") }); });
+  propias.nov.forEach(n => it.push({ t: n.t, k: "n" + n.id, anul: n.anulada, txt: "Novedad " + fDiaHora(n.t) + " · " + n.txt }));
+  it.sort((a, b) => b.t - a.t);
+  $("#mias").innerHTML = it.map(x => '<li class="' + (x.anul ? "anul" : "") + '"><span>' + esc(x.txt) + "</span>" + (x.anul ? "<em>anulada</em>" : '<button type="button" class="btn chi" data-anular="' + esc(x.k) + '">Anular</button>') + "</li>").join("") || "<li><span>Todavía no cargaste nada.</span></li>";
+  $("#borrar-pruebas").hidden = !it.length; $("#borrar-pruebas").textContent = "Borrar todas mis pruebas"; delete $("#borrar-pruebas").dataset.paso;
+}
+$("#mias").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-anular]"); if (!b) return;
+  if (!b.dataset.paso) { b.dataset.paso = "1"; b.textContent = "Confirmar"; b.classList.add("pel"); return; }
+  const k = b.dataset.anular;
+  if (k[0] === "r") propias.med.forEach(m => { if (String(m.t) === k.slice(1)) { m.anulada = true; m.motivo = "anulada desde la maqueta"; } });
+  else propias.nov.forEach(n => { if ("n" + n.id === k) n.anulada = true; });
+  guardar(); renderMias();
+});
+$("#borrar-pruebas").addEventListener("click", ev => {
+  const b = ev.currentTarget;
+  if (!b.dataset.paso) { b.dataset.paso = "1"; b.textContent = "Tocá de nuevo para borrar todo"; return; }
+  propias.med = []; propias.nov = []; guardar(); est.momento = "fin"; renderMias(); renderFilas();
+});
+
+function iniciarCargar() {
+  $("#n-tipo").innerHTML = TIPOS.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + "</option>").join("");
+  $("#r-nombre").value = propias.nombre || ""; $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now());
+  camposNovedad(); renderFilas(); renderMias();
+}
+
+/* ============================ NAVEGACIÓN ============================ */
+function irA(v) {
+  est.vista = v;
+  $("#v-ver").hidden = v !== "ver"; $("#v-cargar").hidden = v !== "cargar";
+  $("#b-ver").setAttribute("aria-pressed", String(v === "ver")); $("#b-cargar").setAttribute("aria-pressed", String(v === "cargar"));
+  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); }
+  window.scrollTo(0, 0);
+}
+$("#b-ver").addEventListener("click", () => irA("ver"));
+$("#b-cargar").addEventListener("click", () => irA("cargar"));
+
+iniciarCargar(); mapaInteraccion(); renderVer();
+setInterval(() => { if (est.vista === "ver" && est.momento === "ahora") renderVer(); }, 60000);
+})();
+</script>

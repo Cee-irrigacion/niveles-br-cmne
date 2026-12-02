@@ -1,0 +1,174 @@
+/* Reglas de cálculo de la app de niveles en bocas de registro (CMNE).
+   Funciones puras: sirven igual en el navegador y en las pruebas (node).
+
+   Convención de AySAM, confirmada con las fotos del 01/12/2026:
+   el «nivel líquido» es la DISTANCIA DE LA TAPA AL AGUA, en metros.
+   Cuanto más chico el número, más alta está el agua. */
+(function (raiz) {
+  "use strict";
+
+  /* Todo lo configurable está acá. Los cortes marcados SUPUESTO hay que validarlos con DIRCAS y AySAM. */
+  const CONFIG = {
+    ATENCION_M: 0.30,          // SUPUESTO: «atención» cuando faltan 30 cm o menos para el crítico
+    VIEJO_H_EVENTO: 2,         // SUPUESTO: con un evento abierto, un dato de más de 2 h es «viejo»
+    VIEJO_H_NORMAL: 24,        // SUPUESTO: sin evento, de más de 24 h
+    VEL_INTERVALO_MAX_MIN: 120,// la velocidad sólo se calcula entre mediciones separadas hasta 2 h
+    ESTABLE_CM_MIN: 0.05,      // por debajo de esto se informa «estable»
+    SALTO_AVISO_M: 1.0,        // aviso si cambia más de 1 m respecto de la anterior (hasta 3 h antes)
+    SALTO_VENTANA_MIN: 180,
+    VISTA_ESQUEMA_M: 2.5,      // metros bajo la tapa que muestra el esquema
+  };
+
+  /* "0,85" · "0.85" · " 0,85 m" → 0.85 · vacío → null · cualquier otra cosa → NaN */
+  function parseNumero(s) {
+    if (s == null) return null;
+    s = String(s).trim().toLowerCase().replace(/\s*(m|mts?|metros?)\.?$/, "").trim();
+    if (s === "") return null;
+    if (!/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(s)) return NaN;
+    return Number(s.replace(",", "."));
+  }
+
+  function fmtM(x, dec) {
+    if (x == null || !isFinite(x)) return "–";
+    return x.toFixed(dec == null ? 2 : dec).replace(".", ",");
+  }
+
+  /* Margen hasta el nivel crítico, en centímetros enteros (evita 0,62 − 0,61 = 0,010000000000000009). */
+  function margenCm(d, crit) {
+    return Math.round((d - crit) * 100);
+  }
+
+  /* Δ de la planilla de DIRCAS: medido − crítico, en metros con dos decimales. */
+  function delta(d, crit) {
+    return margenCm(d, crit) / 100;
+  }
+
+  function estado(d, crit, desbordando) {
+    if (d == null || !isFinite(d)) return "sindato";
+    if (desbordando || d <= 0) return "desborde";
+    const m = margenCm(d, crit);
+    if (m <= 0) return "critico";
+    if (m <= Math.round(CONFIG.ATENCION_M * 100)) return "atencion";
+    return "normal";
+  }
+
+  const ROTULO = { normal: "Normal", atencion: "Atención", critico: "Crítico", desborde: "Desborde", sindato: "Sin dato" };
+  const GRAVEDAD = { sindato: 0, normal: 1, atencion: 2, critico: 3, desborde: 4 };
+
+  /* Mediciones válidas de una boca hasta el instante T, de la más vieja a la más nueva. */
+  function serie(mediciones, br, T) {
+    return mediciones
+      .filter((m) => m.br === br && !m.anulada && (T == null || m.t <= T))
+      .sort((a, b) => a.t - b.t);
+  }
+
+  /* cm por minuto; positivo = el agua sube (la distancia a la tapa baja). */
+  function velocidad(previa, ultima) {
+    if (!previa || !ultima) return null;
+    const min = (ultima.t - previa.t) / 60000;
+    if (min <= 0 || min > CONFIG.VEL_INTERVALO_MAX_MIN) return null;
+    return ((previa.d - ultima.d) * 100) / min;
+  }
+
+  function tendencia(vel) {
+    if (vel == null) return null;
+    if (Math.abs(vel) < CONFIG.ESTABLE_CM_MIN) return "estable";
+    return vel > 0 ? "sube" : "baja";
+  }
+
+  /* Minutos hasta el crítico si sigue al mismo ritmo. Es una proyección lineal, no una medición. */
+  function minutosAlCritico(mCm, vel) {
+    if (vel == null || vel < CONFIG.ESTABLE_CM_MIN || mCm <= 0) return null;
+    return mCm / vel;
+  }
+
+  function resumenBoca(boca, mediciones, T, eventoAbierto) {
+    const s = serie(mediciones, boca.br, T);
+    const ultima = s[s.length - 1] || null;
+    const previa = s[s.length - 2] || null;
+    if (!ultima) {
+      return { boca, ultima: null, previa: null, estado: "sindato", margenCm: null, vel: null, tend: null, eta: null, edadMin: null, viejo: true, serie: s };
+    }
+    const mCm = margenCm(ultima.d, boca.crit);
+    const vel = velocidad(previa, ultima);
+    const edadMin = Math.max(0, (T - ultima.t) / 60000);
+    const limiteH = eventoAbierto ? CONFIG.VIEJO_H_EVENTO : CONFIG.VIEJO_H_NORMAL;
+    return {
+      boca, ultima, previa, serie: s,
+      estado: estado(ultima.d, boca.crit, ultima.des),
+      margenCm: mCm,
+      vel,
+      tend: tendencia(vel),
+      eta: minutosAlCritico(mCm, vel),
+      edadMin,
+      viejo: edadMin > limiteH * 60,
+    };
+  }
+
+  /* Estado de cada plan según las novedades cargadas hasta T. */
+  function estadoPlanes(novedades, T) {
+    const A = { estado: "inactivo", desde: null };
+    const B = { estado: "inactivo", desde: null, caudal: null, rpm: null };
+    novedades
+      .filter((n) => !n.anulada && n.t <= T)
+      .sort((a, b) => a.t - b.t)
+      .forEach((n) => {
+        switch (n.tipo) {
+          case "a_inicio": A.estado = "activo"; A.desde = n.t; break;
+          case "a_fin": A.estado = "finalizado"; A.desde = n.t; break;
+          case "b_pedido": B.estado = "pedido"; B.desde = n.t; B.caudal = n.caudal ?? null; B.rpm = n.rpm ?? null; break;
+          case "b_autorizado": B.estado = "autorizado"; B.desde = n.t; if (n.caudal != null) B.caudal = n.caudal; break;
+          case "b_rechazado": B.estado = "rechazado"; B.desde = n.t; break;
+          case "b_encendido": B.estado = "activo"; B.desde = n.t; if (n.caudal != null) B.caudal = n.caudal; if (n.rpm != null) B.rpm = n.rpm; break;
+          case "b_caudal": if (n.caudal != null) B.caudal = n.caudal; if (n.rpm != null) B.rpm = n.rpm; break;
+          case "b_apagado": B.estado = "finalizado"; B.desde = n.t; break;
+        }
+      });
+    return { A, B };
+  }
+
+  /* Avisos de carga. nivel "error" impide guardar ese valor (no es un número, es negativo o supera
+     la profundidad de la boca); "aviso" sólo pide mirar de nuevo. */
+  function validar(d, boca, previa, t, ahora) {
+    const av = [];
+    if (d == null) return av;
+    if (!isFinite(d)) { av.push({ nivel: "error", txt: "No es un número. Escribí los metros, por ejemplo 0,85." }); return av; }
+    if (d < 0) { av.push({ nivel: "error", txt: "No puede ser negativo. Si el agua sale por la tapa, poné 0 y marcá «está desbordando»." }); return av; }
+    if (boca.prof != null && d > boca.prof) {
+      const sug = d / 100;
+      av.push({ nivel: "error", txt: "Es más que la profundidad de la boca (" + fmtM(boca.prof) + " m). ¿Lo cargaste en centímetros? En metros sería " + fmtM(sug) + "." });
+      return av;
+    }
+    if (previa && isFinite(previa.d)) {
+      const min = (t - previa.t) / 60000;
+      if (min >= 0 && min <= CONFIG.SALTO_VENTANA_MIN && Math.abs(d - previa.d) > CONFIG.SALTO_AVISO_M) {
+        av.push({ nivel: "aviso", txt: "Cambió más de 1 m respecto de la medición anterior (" + fmtM(previa.d) + " m). Revisá el número." });
+      }
+    }
+    if (ahora != null && t > ahora + 5 * 60000) av.push({ nivel: "aviso", txt: "La hora de la ronda está en el futuro." });
+    return av;
+  }
+
+  const dos = (n) => String(n).padStart(2, "0");
+
+  /* Mensaje para el grupo de WhatsApp, en el formato que AySAM ya usa.
+     partes = {dia, mes, anio, hora, min} en hora de Mendoza. */
+  function mensajeRonda(partes, items, bocas) {
+    const lin = ["Fecha " + dos(partes.dia) + "/" + dos(partes.mes) + "/" + partes.anio, dos(partes.hora) + ":" + dos(partes.min) + "h", ""];
+    const alertas = [];
+    items.forEach((it) => {
+      const b = bocas.find((x) => x.br === it.br);
+      lin.push("* BR" + dos(it.br) + " Nivel líquido " + fmtM(it.d) + "m." + (it.des ? " DESBORDANDO." : ""));
+      if (!b) return;
+      const e = estado(it.d, b.crit, it.des);
+      if (e === "desborde") alertas.push("BR" + dos(it.br) + " DESBORDA. Plan " + b.plan + ".");
+      else if (e === "critico") alertas.push("BR" + dos(it.br) + (margenCm(it.d, b.crit) < 0 ? " superó el" : " llegó al") + " nivel crítico (" + fmtM(b.crit) + "m). Plan " + b.plan + ".");
+    });
+    if (alertas.length) { lin.push(""); alertas.forEach((a) => lin.push(a)); }
+    return lin.join("\n");
+  }
+
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, validar, mensajeRonda };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else raiz.Logica = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

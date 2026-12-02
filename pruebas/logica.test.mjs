@@ -1,0 +1,127 @@
+// Pruebas de las reglas de cálculo, con valores de ejemplo (no son mediciones reales).
+// Uso: node --test pruebas/logica.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const L = require("../src/logica.js");
+
+// Boca de ejemplo: nivel crítico a 0,70 m de la tapa, 5 m de profundidad.
+const BOCA = { br: 1, crit: 0.70, prof: 5.0, plan: "A" };
+const BOCA_B = { br: 2, crit: 0.60, prof: 4.0, plan: "B" };
+const T0 = Date.parse("2026-01-10T18:00:00-03:00");
+const MIN = 60000;
+const med = (min, d, extra) => Object.assign({ t: T0 + min * MIN, br: 1, d, des: false, anulada: false }, extra);
+
+test("margen en centímetros enteros, sin errores de coma flotante", () => {
+  assert.equal(L.margenCm(0.62, 0.61), 1);
+  assert.equal(L.margenCm(0.80, 0.80), 0);
+  assert.equal(L.margenCm(0.55, 0.70), -15);
+  assert.equal(L.delta(1.45, 0.70), 0.75);
+});
+
+test("estados: normal, atención a 30 cm o menos, crítico en 0, desborde", () => {
+  assert.equal(L.estado(1.01, 0.70, false), "normal");
+  assert.equal(L.estado(1.00, 0.70, false), "atencion");
+  assert.equal(L.estado(0.71, 0.70, false), "atencion");
+  assert.equal(L.estado(0.70, 0.70, false), "critico");
+  assert.equal(L.estado(0.40, 0.70, false), "critico");
+  assert.equal(L.estado(0, 0.70, false), "desborde");
+  assert.equal(L.estado(0.40, 0.70, true), "desborde");
+  assert.equal(L.estado(null, 0.70, false), "sindato");
+});
+
+test("velocidad y tiempo al crítico con dos mediciones cercanas", () => {
+  const r = L.resumenBoca(BOCA, [med(0, 1.50), med(50, 0.80)], T0 + 50 * MIN, true);
+  assert.equal(Math.round(r.vel * 100) / 100, 1.4); // 70 cm en 50 min
+  assert.equal(r.tend, "sube");
+  assert.equal(r.margenCm, 10);
+  assert.equal(Math.round(r.eta), 7);
+  assert.equal(r.estado, "atencion");
+});
+
+test("sin velocidad si pasaron más de 2 h entre mediciones", () => {
+  const r = L.resumenBoca(BOCA, [med(0, 1.50), med(121, 1.20)], T0 + 121 * MIN, true);
+  assert.equal(r.vel, null);
+  assert.equal(r.tend, null);
+  assert.equal(r.eta, null);
+});
+
+test("si el agua baja o está en el crítico no hay tiempo de llegada", () => {
+  assert.equal(L.resumenBoca(BOCA, [med(0, 1.00), med(30, 1.30)], T0 + 30 * MIN, true).tend, "baja");
+  assert.equal(L.resumenBoca(BOCA, [med(0, 1.00), med(30, 1.30)], T0 + 30 * MIN, true).eta, null);
+  assert.equal(L.resumenBoca(BOCA, [med(0, 1.00), med(30, 0.70)], T0 + 30 * MIN, true).eta, null);
+  assert.equal(L.resumenBoca(BOCA, [med(0, 1.00), med(30, 1.00)], T0 + 30 * MIN, true).tend, "estable");
+});
+
+test("dato viejo: más de 2 h con evento abierto, más de 24 h sin evento", () => {
+  const m = [med(0, 1.00)];
+  assert.equal(L.resumenBoca(BOCA, m, T0 + 119 * MIN, true).viejo, false);
+  assert.equal(L.resumenBoca(BOCA, m, T0 + 121 * MIN, true).viejo, true);
+  assert.equal(L.resumenBoca(BOCA, m, T0 + 121 * MIN, false).viejo, false);
+  assert.equal(L.resumenBoca(BOCA, m, T0 + 25 * 60 * MIN, false).viejo, true);
+});
+
+test("sin mediciones, una boca queda sin dato", () => {
+  const r = L.resumenBoca(BOCA, [], T0, true);
+  assert.equal(r.estado, "sindato");
+  assert.equal(r.ultima, null);
+  assert.equal(r.viejo, true);
+});
+
+test("las mediciones anuladas y las posteriores al momento elegido no cuentan", () => {
+  const m = [med(0, 1.50), med(30, 0.90, { anulada: true }), med(60, 0.50)];
+  assert.equal(L.resumenBoca(BOCA, m, T0 + 45 * MIN, true).ultima.d, 1.50);
+  assert.equal(L.resumenBoca(BOCA, m, T0 + 60 * MIN, true).ultima.d, 0.50);
+});
+
+test("lectura de números: coma, punto, unidad, vacío y basura", () => {
+  assert.equal(L.parseNumero("0,85"), 0.85);
+  assert.equal(L.parseNumero("0.85"), 0.85);
+  assert.equal(L.parseNumero(" 0,85 m"), 0.85);
+  assert.equal(L.parseNumero(",8"), 0.8);
+  assert.equal(L.parseNumero("2"), 2);
+  assert.equal(L.parseNumero(""), null);
+  assert.equal(L.parseNumero("   "), null);
+  assert.ok(Number.isNaN(L.parseNumero("abc")));
+  assert.ok(Number.isNaN(L.parseNumero("1,2,3")));
+  assert.equal(L.parseNumero("-0,5"), -0.5);
+});
+
+test("avisos de carga: negativo y más que la profundidad traban; el salto y la hora futura avisan", () => {
+  const t = T0 + 40 * MIN, previa = { t: T0, d: 0.85 };
+  assert.equal(L.validar(-0.5, BOCA, previa, t, t)[0].nivel, "error");
+  assert.equal(L.validar(NaN, BOCA, previa, t, t)[0].nivel, "error");
+  assert.ok(L.validar(85, BOCA, previa, t, t).some((a) => a.nivel === "error" && a.txt.includes("0,85")));
+  assert.ok(L.validar(2.0, BOCA, previa, t, t).some((a) => a.nivel === "aviso" && a.txt.includes("más de 1 m")));
+  assert.equal(L.validar(0.80, BOCA, previa, t, t).length, 0);
+  assert.ok(L.validar(0.80, BOCA, previa, t + 60 * MIN, t).some((a) => a.txt.includes("futuro")));
+  assert.equal(L.validar(null, BOCA, previa, t, t).length, 0);
+});
+
+test("estado de los planes según las novedades", () => {
+  const nov = [
+    { t: T0 + 10 * MIN, tipo: "a_inicio" },
+    { t: T0 + 20 * MIN, tipo: "b_pedido", caudal: 150, rpm: 1000 },
+    { t: T0 + 30 * MIN, tipo: "b_encendido" },
+    { t: T0 + 40 * MIN, tipo: "b_caudal", caudal: 200 },
+    { t: T0 + 50 * MIN, tipo: "b_apagado", anulada: true },
+    { t: T0 + 60 * MIN, tipo: "a_fin" },
+  ];
+  assert.equal(L.estadoPlanes(nov, T0).A.estado, "inactivo");
+  assert.equal(L.estadoPlanes(nov, T0 + 15 * MIN).A.estado, "activo");
+  const p25 = L.estadoPlanes(nov, T0 + 25 * MIN);
+  assert.deepEqual([p25.B.estado, p25.B.caudal, p25.B.rpm], ["pedido", 150, 1000]);
+  const p55 = L.estadoPlanes(nov, T0 + 55 * MIN);
+  assert.deepEqual([p55.B.estado, p55.B.caudal, p55.A.estado], ["activo", 200, "activo"]);
+  assert.equal(L.estadoPlanes(nov, T0 + 60 * MIN).A.estado, "finalizado");
+});
+
+test("mensaje para el grupo: formato, llegó / superó el crítico y desborde", () => {
+  const txt = L.mensajeRonda({ dia: 5, mes: 1, anio: 2026, hora: 9, min: 5 }, [{ br: 1, d: 0.70 }, { br: 2, d: 0.45 }], [BOCA, BOCA_B]);
+  assert.equal(txt, ["Fecha 05/01/2026", "09:05h", "", "* BR01 Nivel líquido 0,70m.", "* BR02 Nivel líquido 0,45m.", "", "BR01 llegó al nivel crítico (0,70m). Plan A.", "BR02 superó el nivel crítico (0,60m). Plan B."].join("\n"));
+  const des = L.mensajeRonda({ dia: 5, mes: 1, anio: 2026, hora: 9, min: 5 }, [{ br: 1, d: 0, des: true }], [BOCA]);
+  assert.ok(des.includes("DESBORDANDO") && des.includes("BR01 DESBORDA. Plan A."));
+  const normal = L.mensajeRonda({ dia: 5, mes: 1, anio: 2026, hora: 9, min: 5 }, [{ br: 1, d: 1.80 }], [BOCA]);
+  assert.equal(normal.split("\n").length, 4);
+});

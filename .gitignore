@@ -1,0 +1,18 @@
+# Datos reales: no van al repositorio público.
+# Mediciones del evento, catastro de bocas de AySAM y lo que se arma con ellos.
+src/semilla.js
+datos/
+privado/
+pruebas/planilla.test.mjs
+Niveles_BR_CMNE.html
+previa/
+
+# Notas internas de trabajo
+PROMPT_APP_NIVELES_BR.md
+CLAUDE.md
+.claude/
+
+# Claves y dependencias
+.env
+.env.*
+node_modules/
