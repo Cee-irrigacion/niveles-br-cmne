@@ -29,6 +29,8 @@ function base() {
       return ok({ guardadas: n });
     }
     if (fn === "app_cargar_novedad") return ok({ guardada: true });
+    if (fn === "app_fotos" && b.conFotos) return ok({ fotos: [{ id: 5, med: 9, br: 8 }], gps: [] });
+    if (fn === "app_cargar_foto") return ok({ guardada: true });
     return mal(404, "42883", "no existe");
   };
   return b;
@@ -140,4 +142,25 @@ test("la clave se limpia: comillas, espacios, minúsculas y guiones largos no mo
     assert.equal(b.llamadas[0].a.p_clave, "ABCDEFGHJKLM");
   }
   assert.equal(Conexion.limpiarClave("k7mp-q2xr-9wta"), "K7MPQ2XR9WTA");
+});
+
+test("fotos y ubicaciones: llegan con los datos, y si la base no las tiene la app anda igual", async () => {
+  const b = base(), c = crear(b);
+  await c.entrar(b.clave, "Técnico");
+  let r = await c.actualizar();
+  assert.deepEqual([r.enLinea, r.datos.extras], [true, null]);
+  b.conFotos = true;
+  r = await c.actualizar();
+  assert.equal(r.datos.extras.fotos[0].id, 5);
+});
+
+test("si el celular no tiene lugar, encolar avisa y no se pierde en silencio", async () => {
+  const b = base(), A = almacen(), lleno = { ...A, setItem: (k, v) => { if (String(v).length > 3000) throw new Error("QuotaExceededError"); A.setItem(k, v); } };
+  const c = crear(b, lleno);
+  await c.entrar(b.clave, "Técnico");
+  c.encolar(ronda(1.2));
+  assert.throws(() => c.encolar({ tipo: "foto", args: { p_por: "Técnico", p_f: { datos: "x".repeat(5000) } } }), (e) => e.lleno === true);
+  assert.equal(c.cola().length, 1);
+  const r = await c.enviar();
+  assert.equal(r.enviados, 1);
 });

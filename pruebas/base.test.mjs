@@ -13,7 +13,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 // Roles que existen en Supabase.
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["01_esquema.sql", "02_capas.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
+for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
 await db.exec(`
   insert into bocas (br, lon, lat, progresiva_m, profundidad_m, nivel_critico_m, plan, monitoreada) values
     (1, -68.70, -32.90, 0, 5.00, 0.70, 'A', true),
@@ -45,7 +45,7 @@ test("las claves se generan legibles y sólo se guarda el hash", async () => {
 });
 
 test("desde internet no se leen ni se escriben las tablas", async () => {
-  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas"]) {
+  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas", "fotos"]) {
     await falla(comoAnon(`select count(*) from ${t}`), /permission denied/);
   }
   await falla(comoAnon("insert into mediciones (cliente_id, br, medido_en, distancia_m, cargado_por) values (gen_random_uuid(), 1, now(), 1, 'x')"), /permission denied/);
@@ -128,4 +128,34 @@ test("capas del mapa: con clave, y sin volver a mandarlas si no cambiaron", asyn
   assert.equal(c.calles[0].n, "Calle");
   assert.deepEqual(await comoAnon("select app_capas($1, $2::bigint)", [CARGA, c.version]), { version: c.version });
   await falla(comoAnon("select app_capas('AAAA-BBBB-CCCC')"), /Clave incorrecta/);
+});
+
+test("fotos: van atadas a una medición, sólo JPEG, y se ven con cualquier clave", async () => {
+  const med = uuid();
+  await comoAnon("select app_cargar_ronda($1, 'Técnico Uno', now(), $2::jsonb, $3::jsonb)",
+    [CARGA, JSON.stringify([{ cliente_id: med, br: 1, d: 1.5 }]), JSON.stringify({ lat: -32.9001, lon: -68.7002, precision: 9 })]);
+  const jpeg = Buffer.alloc(2000, 7); jpeg[0] = 0xff; jpeg[1] = 0xd8; jpeg[2] = 0xff;
+  const foto = { cliente_id: uuid(), de: med, t: new Date().toISOString(), datos: jpeg.toString("base64"), ancho: 1024, alto: 768, gps: { lat: -32.9001, lon: -68.7002, precision: 9 } };
+  const q = "select app_cargar_foto($1, 'Técnico Uno', $2::jsonb)";
+  assert.equal((await comoAnon(q, [CARGA, JSON.stringify(foto)])).guardada, true);
+  assert.equal((await comoAnon(q, [CARGA, JSON.stringify(foto)])).guardada, false);
+  await falla(comoAnon(q, [CARGA, JSON.stringify({ ...foto, cliente_id: uuid(), de: uuid() })]), /no está en la base/);
+  const png = Buffer.alloc(2000, 7); png.write("\x89PNG", 0, "latin1");
+  await falla(comoAnon(q, [CARGA, JSON.stringify({ ...foto, cliente_id: uuid(), datos: png.toString("base64") })]), /JPEG/);
+  await falla(comoAnon(q, [CARGA, JSON.stringify({ ...foto, cliente_id: uuid(), datos: "no es base64 !!" })]), /dañada|vacía/);
+  await falla(comoAnon(q, [ADMIN.replace(/./, "Z"), JSON.stringify({ ...foto, cliente_id: uuid() })]), /Clave incorrecta/);
+
+  const VISOR2 = await uno("select crear_clave('visor', 'Otro visor')");
+  const l = await comoAnon("select app_fotos($1)", [VISOR2]);
+  const mid = await uno("select id from mediciones where cliente_id = $1", [med]);
+  assert.deepEqual(l.fotos.map((f) => [f.med, f.br, f.por]), [[mid, 1, "Técnico Uno"]]);
+  // GPS: el celular estaba a unos 22 m de la BR 1 (boca en -68.70, -32.90).
+  const g = l.gps.find((x) => x.med === mid);
+  assert.ok(g.a > 15 && g.a < 30, "distancia " + g.a);
+  assert.equal(g.prec, 9);
+  const f = await comoAnon("select app_foto($1, $2)", [VISOR2, l.fotos[0].id]);
+  assert.equal(f.datos, jpeg.toString("base64"));
+  await falla(db.query("delete from fotos"), /No se borran/);
+  const p = (await db.query("select gps_a_m_de_la_boca as a, fotos::int as n from planilla where id = $1", [mid])).rows[0];
+  assert.deepEqual([p.a, p.n], [g.a, 1]);
 });

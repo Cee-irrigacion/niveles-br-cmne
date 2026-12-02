@@ -17,7 +17,8 @@
     const ESPERA_MS = opc.esperaMs || 20000;
 
     const leer = (k, def) => { try { const v = A.getItem(P + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } };
-    const escribir = (k, v) => { try { if (v == null) A.removeItem(P + k); else A.setItem(P + k, JSON.stringify(v)); } catch (e) { /* almacenamiento lleno o bloqueado */ } };
+    // Devuelve false si no se pudo guardar (memoria del navegador llena o bloqueada).
+    const escribir = (k, v) => { try { if (v == null) A.removeItem(P + k); else A.setItem(P + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
     /* ---------- Llamada a la base ---------- */
     // Error con tres sabores: .red (no hubo respuesta: se reintenta), .clave (clave inválida) o rechazo del servidor.
@@ -81,6 +82,9 @@
         const capas = await rpc("app_capas", { p_clave: s.clave, p_version: cp.capas ? cp.capas.version : null });
         if (capas && (capas.calles || capas.planes || !cp.capas)) escribir("capas", capas);
         const datos = await rpc("app_datos", { p_clave: s.clave });
+        // Fotos y ubicaciones: si la base todavía no tiene esa parte (03_fotos.sql), la app anda igual sin ellas.
+        try { datos.extras = await rpc("app_fotos", { p_clave: s.clave }); }
+        catch (e) { if (e.red) throw e; datos.extras = null; }
         datos.recibido = ahora();
         escribir("datos", datos);
         return { datos, capas: leer("capas", null), enLinea: true, error: null };
@@ -93,14 +97,20 @@
     /* ---------- Cola de envíos ---------- */
     const cola = () => leer("cola", []);
     const guardarCola = (c) => escribir("cola", c);
-    const FN = { ronda: "app_cargar_ronda", novedad: "app_cargar_novedad", anular: "app_anular" };
+    const FN = { ronda: "app_cargar_ronda", novedad: "app_cargar_novedad", anular: "app_anular", foto: "app_cargar_foto" };
     let nro = 0;
 
-    // item: { tipo: "ronda" | "novedad" | "anular", args: {...sin p_clave...}, ...lo que la app quiera recordar }
+    // item: { tipo: "ronda" | "novedad" | "anular" | "foto", args: {...sin p_clave...}, ...lo que la app quiera recordar }
+    // Si no hay lugar en el celular para guardarlo, corta con un error marcado .lleno (no se pierde en silencio).
     function encolar(item) {
       const c = cola();
       const it = Object.assign({}, item, { idCola: ahora().toString(36) + "-" + (++nro).toString(36) + "-" + Math.random().toString(36).slice(2, 7), estado: "pendiente", creado: ahora(), intentos: 0, error: null });
-      c.push(it); guardarCola(c);
+      c.push(it);
+      if (!guardarCola(c)) {
+        const e = new Error("No hay lugar en la memoria del celular para guardar esto hasta que vuelva la señal.");
+        e.lleno = true;
+        throw e;
+      }
       return it.idCola;
     }
     function quitar(idCola) { guardarCola(cola().filter((x) => x.idCola !== idCola)); }

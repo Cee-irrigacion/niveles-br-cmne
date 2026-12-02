@@ -208,6 +208,20 @@ pre.msg{white-space:pre-wrap;background:var(--line-2);border:1px solid var(--lin
 .lista li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--line-2);font-size:13px}
 .lista li.anul span{text-decoration:line-through;color:var(--txt-3)}
 .error-form{color:var(--st-critico-t);font-weight:650;font-size:13.5px;margin:8px 0 0}
+/* Fotos y ubicación */
+.foto-btn{position:relative;overflow:hidden}
+.foto-btn svg{width:16px;height:16px}
+.foto-btn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:0}
+.mini{display:inline-flex;align-items:center;gap:8px;font-size:12.5px}
+.mini:empty{display:none}
+.mini img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.gps{font-size:12.5px;color:var(--txt-2);margin:10px 0 0;display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
+.gps.lejos{color:var(--st-atencion-t);font-weight:650}
+.lejos-t{color:var(--st-atencion-t);font-weight:650}
+.dlg{border:none;border-radius:var(--r);padding:12px;width:min(96vw,900px);max-width:none;background:var(--card);color:var(--txt);box-shadow:var(--sh-3)}
+.dlg::backdrop{background:rgba(5,15,25,.78)}
+.dlg img{display:block;max-width:100%;max-height:72vh;margin:0 auto;border-radius:8px}
+.dlg p{font-size:13px;color:var(--txt-2);margin:8px 0}
 
 /* Barra inferior */
 .barra{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(12,35,56,.08);
@@ -319,6 +333,7 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
           <label class="campo-l" for="r-nombre">Tu nombre<input id="r-nombre" type="text" autocomplete="name" placeholder="Nombre y apellido"></label>
           <label class="campo-l" for="r-hora">Hora de la ronda<input id="r-hora" type="datetime-local"></label>
         </div>
+        <p class="gps" id="r-gps" aria-live="polite" hidden></p>
         <div id="filas" style="margin-top:12px"></div>
         <p class="error-form" id="r-error" hidden></p>
         <button type="submit" class="btn pri gra" style="margin-top:8px">Guardar ronda</button>
@@ -352,6 +367,12 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
     </section>
   </div>
 </main>
+
+<dialog class="dlg" id="d-foto" aria-label="Foto">
+  <img id="d-img" alt="" hidden>
+  <p id="d-pie"></p>
+  <form method="dialog" class="fila-btn"><button class="btn">Cerrar</button></form>
+</dialog>
 
 <nav class="barra" aria-label="Secciones">
   <div>
@@ -579,7 +600,8 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
     const ESPERA_MS = opc.esperaMs || 20000;
 
     const leer = (k, def) => { try { const v = A.getItem(P + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } };
-    const escribir = (k, v) => { try { if (v == null) A.removeItem(P + k); else A.setItem(P + k, JSON.stringify(v)); } catch (e) { /* almacenamiento lleno o bloqueado */ } };
+    // Devuelve false si no se pudo guardar (memoria del navegador llena o bloqueada).
+    const escribir = (k, v) => { try { if (v == null) A.removeItem(P + k); else A.setItem(P + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
     /* ---------- Llamada a la base ---------- */
     // Error con tres sabores: .red (no hubo respuesta: se reintenta), .clave (clave inválida) o rechazo del servidor.
@@ -643,6 +665,9 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
         const capas = await rpc("app_capas", { p_clave: s.clave, p_version: cp.capas ? cp.capas.version : null });
         if (capas && (capas.calles || capas.planes || !cp.capas)) escribir("capas", capas);
         const datos = await rpc("app_datos", { p_clave: s.clave });
+        // Fotos y ubicaciones: si la base todavía no tiene esa parte (03_fotos.sql), la app anda igual sin ellas.
+        try { datos.extras = await rpc("app_fotos", { p_clave: s.clave }); }
+        catch (e) { if (e.red) throw e; datos.extras = null; }
         datos.recibido = ahora();
         escribir("datos", datos);
         return { datos, capas: leer("capas", null), enLinea: true, error: null };
@@ -655,14 +680,20 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
     /* ---------- Cola de envíos ---------- */
     const cola = () => leer("cola", []);
     const guardarCola = (c) => escribir("cola", c);
-    const FN = { ronda: "app_cargar_ronda", novedad: "app_cargar_novedad", anular: "app_anular" };
+    const FN = { ronda: "app_cargar_ronda", novedad: "app_cargar_novedad", anular: "app_anular", foto: "app_cargar_foto" };
     let nro = 0;
 
-    // item: { tipo: "ronda" | "novedad" | "anular", args: {...sin p_clave...}, ...lo que la app quiera recordar }
+    // item: { tipo: "ronda" | "novedad" | "anular" | "foto", args: {...sin p_clave...}, ...lo que la app quiera recordar }
+    // Si no hay lugar en el celular para guardarlo, corta con un error marcado .lleno (no se pierde en silencio).
     function encolar(item) {
       const c = cola();
       const it = Object.assign({}, item, { idCola: ahora().toString(36) + "-" + (++nro).toString(36) + "-" + Math.random().toString(36).slice(2, 7), estado: "pendiente", creado: ahora(), intentos: 0, error: null });
-      c.push(it); guardarCola(c);
+      c.push(it);
+      if (!guardarCola(c)) {
+        const e = new Error("No hay lugar en la memoria del celular para guardar esto hasta que vuelva la señal.");
+        e.lleno = true;
+        throw e;
+      }
       return it.idCola;
     }
     function quitar(idCola) { guardarCola(cola().filter((x) => x.idCola !== idCola)); }
@@ -776,7 +807,14 @@ function aplicarServidor(r) {
       txt: x.origen === "historico" ? x.txt : (rot[x.tipo] || "Novedad") + "." + (x.txt ? " " + x.txt : ""), por: x.por, origen: x.origen, anulada: x.anulada })),
     evento: d.evento ? { nombre: d.evento.nombre, inicio: d.evento.inicio, fin: d.evento.fin } : null,
   };
+  // Fotos (sin la imagen: se baja al tocarla) y distancia del celular a la boca, por medición.
+  const ex = d.extras || {}; FOTOS_OK = !!d.extras;
+  FOTOS = {}; (ex.fotos || []).forEach(f => { (FOTOS[f.med] = FOTOS[f.med] || []).push(f.id); });
+  UBIC = {}; (ex.gps || []).forEach(g => { UBIC[g.med] = g; });
 }
+let FOTOS = {}, UBIC = {}, FOTOS_OK = false;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
+// Fotos que todavía están en la cola del celular, por cliente_id de la medición.
+function fotosCola() { const o = {}; if (REAL) con.cola().forEach(x => { if (x.tipo === "foto") (o[x.args.p_f.de] = o[x.args.p_f.de] || []).push(x.idCola); }); return o; }
 
 /* ---------- Fechas: siempre hora de Mendoza ---------- */
 const TZ = "America/Argentina/Mendoza";
@@ -1004,9 +1042,10 @@ function renderFicha(R, t) {
     else if (r.estado === "critico" || r.estado === "desborde") proy = "<b>Corresponde pedir el Plan " + b.plan + ".</b> " + (b.plan === "A" ? "Derivación al predio Oltra por el Ramo 12." : "Motobomba al Canal Pescara: requiere autorización del Subdelegado del Río Mendoza.");
     else if (r.tend === "baja") proy = "El agua viene bajando.";
   }
+  const fc = fotosCola();
   const filas = r.serie.slice().reverse().slice(0, 12).map(m => {
     const mc = L.margenCm(m.d, b.crit);
-    return "<tr><td>" + fDia(m.t) + " " + fHora(m.t) + '</td><td class="n">' + L.fmtM(m.d) + '</td><td class="n">' + L.fmtM(mc / 100) + "</td><td>" + pill(L.estado(m.d, b.crit, m.des)) + "</td><td>" + esc(m.por) + (m.obs ? " · " + esc(m.obs) : "") + "</td></tr>";
+    return "<tr><td>" + fDia(m.t) + " " + fHora(m.t) + '</td><td class="n">' + L.fmtM(m.d) + '</td><td class="n">' + L.fmtM(mc / 100) + "</td><td>" + pill(L.estado(m.d, b.crit, m.des)) + "</td><td>" + esc(m.por) + (m.obs ? " · " + esc(m.obs) : "") + extrasMed(m, fc) + "</td></tr>";
   }).join("");
   $("#ficha").innerHTML =
     '<div class="ficha-cab"><div><h2>BR ' + b.br + " · " + esc(b.ubic || "") + "</h2><p>Boca " + b.mslink + " de AySAM · progresiva " + fNum(b.prog) + " m · dispara el Plan " + b.plan + "</p></div>" + pill(e, e === "sindato" ? (r.ultima ? "Dato viejo" : "Sin dato") : null) + "</div>" +
@@ -1036,6 +1075,37 @@ function renderFicha(R, t) {
     svg.addEventListener("pointerleave", () => { tip.hidden = true; cruz.setAttribute("visibility", "hidden"); });
   }
 }
+
+// Debajo de quién cargó: a qué distancia de la boca estaba el celular y el botón para ver la foto.
+function extrasMed(m, fc) {
+  let h = "";
+  const g = UBIC[m.id];
+  if (g && g.a != null) h += '<br><small class="' + (g.a > 300 ? "lejos-t" : "") + '">Cargada a ' + fDist(g.a) + " de la boca" + (g.prec ? " (GPS ±" + g.prec + " m)" : "") + "</small>";
+  (FOTOS[m.id] || []).forEach((id, i) => { h += ' <button type="button" class="btn chi" data-ver-foto="' + id + '">Foto' + (i ? " " + (i + 1) : "") + "</button>"; });
+  if (m.cola && m.cola.tipo === "ronda") m.cola.args.p_items.forEach(x => { if (x.br === m.br) (fc[x.cliente_id] || []).forEach(idc => { h += ' <button type="button" class="btn chi" data-ver-cola="' + esc(idc) + '">Foto (sin enviar)</button>'; }); });
+  return h;
+}
+const fDist = m => m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
+const fotoCache = new Map();
+async function verFoto(id, deCola) {
+  const dlg = $("#d-foto"), img = $("#d-img"), pie = $("#d-pie");
+  img.hidden = true; img.removeAttribute("src"); pie.textContent = "Cargando la foto…";
+  if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
+  try {
+    let f;
+    if (deCola) { const x = con.cola().find(y => y.idCola === id); if (!x) throw new Error("La foto ya no está en el celular."); f = { datos: x.args.p_f.datos, br: x.br, t: Date.parse(x.args.p_f.t), por: x.args.p_por + " (sin enviar)" }; }
+    else { f = fotoCache.get(id) || await con.rpc("app_foto", { p_clave: con.sesion().clave, p_id: id }); fotoCache.set(id, f); }
+    img.src = "data:image/jpeg;base64," + f.datos; img.alt = "Foto de la BR " + f.br; img.hidden = false;
+    pie.textContent = "BR " + f.br + " · " + fDiaHora(f.t) + " · " + f.por;
+  } catch (e) {
+    pie.textContent = e.red ? "Sin señal: la foto se puede ver cuando vuelva la conexión." : e.message;
+  }
+}
+$("#ficha").addEventListener("click", ev => {
+  const a = ev.target.closest("[data-ver-foto]"), c = ev.target.closest("[data-ver-cola]");
+  if (a) verFoto(+a.dataset.verFoto, false); else if (c) verFoto(c.dataset.verCola, true);
+});
+$("#d-foto").addEventListener("click", ev => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
 
 /* ============================ MAPA ============================ */
 const LAT0 = -32.89, LON0 = -68.68, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KY = 110574;
@@ -1227,9 +1297,78 @@ function renderFilas() {
     '<div class="fila" data-br="' + b.br + '"><label class="quien" for="in-' + b.br + '"><b>BR ' + b.br + "</b><span>" + esc(b.ubic) + '</span></label>' +
     '<div class="medida"><input id="in-' + b.br + '" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="an-' + b.br + '"><span>m</span></div>' +
     '<div class="antes num" id="an-' + b.br + '"></div><div class="vivo" id="vi-' + b.br + '" aria-live="polite"></div>' +
-    '<div class="extra"><label class="chk" for="des-' + b.br + '"><input type="checkbox" id="des-' + b.br + '">Está desbordando</label><input type="text" id="obs-' + b.br + '" placeholder="Nota (opcional)" aria-label="Nota de BR ' + b.br + '"></div></div>').join("");
+    '<div class="extra"><label class="chk" for="des-' + b.br + '"><input type="checkbox" id="des-' + b.br + '">Está desbordando</label><input type="text" id="obs-' + b.br + '" placeholder="Nota (opcional)" aria-label="Nota de BR ' + b.br + '">' +
+    (REAL && FOTOS_OK ? '<label class="btn chi foto-btn">' + ICO_CAM + '<span id="ft-' + b.br + '">Foto</span><input type="file" accept="image/*" capture="environment" data-foto="' + b.br + '" aria-label="Sacar foto de la BR ' + b.br + '"></label><span class="mini" id="fm-' + b.br + '"></span>' : "") +
+    "</div></div>").join("");
+  for (const k in fotosRonda) delete fotosRonda[k];
   actualizarAntes();
 }
+
+/* ---------- Fotos de la ronda: se achican en el celular antes de guardarlas ---------- */
+const ICO_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const fotosRonda = {};
+// Lado mayor de 1280 px y JPEG de hasta unos 300 KB: se ve bien el agua y entra en la memoria del celular.
+// Al redibujarla se pierden los datos ocultos de la cámara (modelo, ubicación), que no hacen falta.
+async function achicarFoto(archivo) {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error("No se pudo leer la foto.")); i.src = url; });
+    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    cv.getContext("2d").drawImage(img, 0, 0, w, h);
+    let q = 0.72, du = cv.toDataURL("image/jpeg", q);
+    while (du.length > 400000 && q > 0.4) { q -= 0.08; du = cv.toDataURL("image/jpeg", q); }
+    if (!du.startsWith("data:image/jpeg")) throw new Error("Este navegador no pudo convertir la foto.");
+    return { datos: du.slice(du.indexOf(",") + 1), ancho: w, alto: h, t: Date.now() };
+  } finally { URL.revokeObjectURL(url); }
+}
+function mostrarMini(br) {
+  const f = fotosRonda[br], el = $("#fm-" + br);
+  $("#ft-" + br).textContent = f ? "Otra foto" : "Foto";
+  el.innerHTML = f ? '<img alt="Foto de la BR ' + br + '" src="data:image/jpeg;base64,' + f.datos + '"><button type="button" class="btn chi" data-quitar-foto="' + br + '">Quitar</button>' : "";
+}
+$("#filas").addEventListener("change", async ev => {
+  const inp = ev.target.closest("input[data-foto]"); if (!inp || !inp.files || !inp.files[0]) return;
+  const br = +inp.dataset.foto, el = $("#fm-" + br);
+  el.textContent = "Preparando la foto…";
+  try { fotosRonda[br] = await achicarFoto(inp.files[0]); mostrarMini(br); }
+  catch (e) { el.textContent = e.message; }
+  inp.value = "";
+});
+$("#filas").addEventListener("click", ev => {
+  const q = ev.target.closest("[data-quitar-foto]"); if (!q) return;
+  const br = +q.dataset.quitarFoto; delete fotosRonda[br]; mostrarMini(br);
+});
+
+/* ---------- Ubicación: dónde estaba el celular al cargar (si la persona da permiso) ---------- */
+let gps = null, gpsTxt = "";
+function pedirUbicacion() {
+  if (!REAL) return;
+  if (!("geolocation" in navigator)) { gpsTxt = "Este celular no da la ubicación. La ronda se guarda igual."; mostrarGps(); return; }
+  gpsTxt = "Buscando tu ubicación…"; mostrarGps();
+  navigator.geolocation.getCurrentPosition(p => {
+    gps = { lat: p.coords.latitude, lon: p.coords.longitude, precision: Math.round(p.coords.accuracy), t: Date.now() }; mostrarGps();
+  }, e => {
+    gpsTxt = e.code === 1 ? "Sin permiso de ubicación. La ronda se guarda igual; si podés, habilitalo para que quede registrado dónde se midió."
+      : "No se pudo obtener la ubicación. La ronda se guarda igual.";
+    mostrarGps();
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+}
+function cercana(g) {
+  let mejor = null;
+  MON.forEach(b => { if (b.lat == null || b.lon == null) return; const m = Math.hypot(mx(g.lon) - mx(b.lon), my(g.lat) - my(b.lat)); if (!mejor || m < mejor.m) mejor = { b, m }; });
+  return mejor;
+}
+function mostrarGps() {
+  const el = $("#r-gps"); el.hidden = false;
+  if (!gpsVigente()) { el.classList.remove("lejos"); el.innerHTML = "<span>" + esc(gpsTxt || "Sin ubicación.") + '</span><button type="button" class="btn chi" data-gps>Buscar ubicación</button>'; return; }
+  const c = cercana(gps);
+  el.classList.toggle("lejos", !!c && c.m > 300);
+  el.innerHTML = "<span>Ubicación ±" + gps.precision + " m" + (c ? " · estás a " + fDist(c.m) + " de la BR " + c.b.br : "") + (c && c.m > 300 ? ". ¿Estás en la boca?" : "") + '</span><button type="button" class="btn chi" data-gps>Actualizar</button>';
+}
+$("#r-gps").addEventListener("click", ev => { if (ev.target.closest("[data-gps]")) pedirUbicacion(); });
+const gpsVigente = () => gps && Date.now() - gps.t < 10 * 60000 ? { lat: +gps.lat.toFixed(6), lon: +gps.lon.toFixed(6), precision: gps.precision } : null;
 function horaRonda() { return deInput($("#r-hora").value) ?? Date.now(); }
 function actualizarAntes() {
   const t = horaRonda();
@@ -1267,8 +1406,10 @@ $("#c-listo").addEventListener("click", ev => {
     const fin = ok => { b.textContent = ok ? "Copiado" : "Mantené apretado el texto para copiarlo"; };
     try { navigator.clipboard.writeText(txt).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); }
   } else if (ev.target.closest("[data-otra]")) { volverACargar(); }
+  else if (ev.target.closest("[data-compartir]")) { navigator.share({ files: fotosParaCompartir }).catch(() => {}); }
   else if (ev.target.closest("[data-visor]")) { volverACargar(); if (c._alVisor != null) est.momento = c._alVisor; irA("ver"); }
 });
+let fotosParaCompartir = [];
 function volverACargar() {
   $("#c-listo").hidden = true; $("#c-ronda").hidden = false; $("#c-nov").hidden = false;
   $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now()); renderFilas(); renderMias();
@@ -1284,6 +1425,8 @@ $("#f-ronda").addEventListener("submit", ev => {
   MON.forEach(b => { const r = revisar(b); if (r.err) malo = malo || $("#in-" + b.br); else if (r.d != null) items.push({ br: b.br, d: r.d, des: r.des, obs: $("#obs-" + b.br).value.trim() }); else if (r.des) items.push({ br: b.br, d: 0, des: true, obs: $("#obs-" + b.br).value.trim() }); });
   if (malo) return fallo("Hay un valor que no se puede guardar. Corregilo o borralo.", malo);
   if (!items.length) return fallo("Cargá al menos una boca.", $("#in-" + MON[0].br));
+  const fotoSuelta = Object.keys(fotosRonda).map(Number).find(br => !items.some(it => it.br === br));
+  if (fotoSuelta) return fallo("Hay una foto de la BR " + fotoSuelta + " sin medida. Cargá la medida o quitá la foto.", $("#in-" + fotoSuelta));
   const tMin = Math.floor(t / 60000) * 60000;
   if (items.some(it => mediciones().some(m => !m.anulada && m.br === it.br && Math.floor(m.t / 60000) * 60000 === tMin))) return fallo("Ya hay una medición de esa boca a esa misma hora. Cambiá la hora o anulá la carga anterior.");
   const txt = L.mensajeRonda(partes(t), items, MON);
@@ -1297,12 +1440,31 @@ $("#f-ronda").addEventListener("submit", ev => {
     return;
   }
   con.ponerNombre(nombre);
-  const id = con.encolar({ tipo: "ronda", args: { p_por: nombre, p_medido_en: new Date(t).toISOString(), p_items: items.map(it => ({ cliente_id: Conexion.uuid(), br: it.br, d: it.d, des: it.des, obs: it.obs })) } });
-  enviarYMostrar(id, "Ronda", t, cuerpo, txt, alVisor);
+  const g = gpsVigente(), conId = items.map(it => ({ cliente_id: Conexion.uuid(), br: it.br, d: it.d, des: it.des, obs: it.obs }));
+  let id;
+  try { id = con.encolar({ tipo: "ronda", args: { p_por: nombre, p_medido_en: new Date(t).toISOString(), p_items: conId, p_gps: g } }); }
+  catch (e) { return fallo(e.message + " Mandá los valores por WhatsApp."); }
+  // Las fotos van después de la ronda: la base sólo acepta la foto de una medición que ya tiene.
+  const idsFotos = [], sinLugar = [], compartir = [];
+  conId.forEach(x => {
+    const f = fotosRonda[x.br]; if (!f) return;
+    compartir.push({ br: x.br, datos: f.datos });
+    try { idsFotos.push(con.encolar({ tipo: "foto", br: x.br, args: { p_por: nombre, p_f: { cliente_id: Conexion.uuid(), de: x.cliente_id, t: new Date(f.t).toISOString(), datos: f.datos, ancho: f.ancho, alto: f.alto, gps: g } } })); }
+    catch (e) { sinLugar.push(x.br); }
+  });
+  enviarYMostrar(id, "Ronda", t, cuerpo, txt, alVisor, { idsFotos, sinLugar, compartir, gps: !!g });
 });
 
+// Compartir las fotos (por ejemplo, al grupo de WhatsApp) con el menú del celular.
+function archivoFoto(f, t) {
+  const bin = atob(f.datos), b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  const p = partes(t);
+  return new File([b], "BR" + f.br + "_" + p.anio + dos(p.mes) + dos(p.dia) + "_" + dos(p.hora) + dos(p.min) + ".jpg", { type: "image/jpeg" });
+}
+
 // Intenta mandar lo que está en la cola y muestra cómo quedó lo recién cargado.
-async function enviarYMostrar(id, que, t, cuerpo, txt, alVisor) {
+async function enviarYMostrar(id, que, t, cuerpo, txt, alVisor, extra) {
   const boton = $("#v-cargar").querySelectorAll("button[type=submit]");
   boton.forEach(b => b.disabled = true);
   let r;
@@ -1316,6 +1478,22 @@ async function enviarYMostrar(id, que, t, cuerpo, txt, alVisor) {
   } else {
     titulo = que + " guardada en el celular · " + fHora(t);
     nota = '<p class="aviso">' + (r.clave ? "La clave dejó de valer: avisá a DIRCAS. " : "Sin señal en este momento. ") + "Queda guardada en el celular y se envía sola cuando vuelva la conexión. Podés mandar igual el mensaje al grupo.</p>";
+  }
+  fotosParaCompartir = [];
+  if (extra && (!queda || queda.estado !== "rechazado")) {
+    const fq = con.cola().filter(x => extra.idsFotos.includes(x.idCola)), rech = fq.filter(x => x.estado === "rechazado"), pend = fq.length - rech.length;
+    const n = extra.idsFotos.length, ff = [];
+    if (n && !fq.length) ff.push(n === 1 ? "La foto ya está en la base." : "Las " + n + " fotos ya están en la base.");
+    if (pend) ff.push(pend === 1 ? "La foto queda en el celular y se envía sola con señal." : pend + " fotos quedan en el celular y se envían solas con señal.");
+    rech.forEach(x => ff.push("La foto de la BR " + x.br + " no se guardó: " + x.error));
+    if (extra.sinLugar.length) ff.push("No hubo lugar en el celular para la foto de la BR " + extra.sinLugar.join(", BR ") + ": mandala por WhatsApp.");
+    if (!extra.gps) ff.push("Sin ubicación del celular.");
+    if (ff.length) nota += '<p class="' + (rech.length || extra.sinLugar.length ? "error-form" : "corte") + '">' + esc(ff.join(" ")) + "</p>";
+    if (extra.compartir.length && navigator.canShare) {
+      const archivos = extra.compartir.map(f => archivoFoto(f, t));
+      try { if (navigator.canShare({ files: archivos })) fotosParaCompartir = archivos; } catch (e) { /* no se puede compartir archivos */ }
+      if (fotosParaCompartir.length) nota += '<div class="fila-btn" style="margin-top:8px"><button type="button" class="btn" data-compartir>' + ICO_CAM + (archivos.length === 1 ? "Compartir la foto" : "Compartir las " + archivos.length + " fotos") + "</button></div>";
+    }
   }
   mostrarListo(titulo, cuerpo + nota, txt, alVisor);
   estadoConexion(r);
@@ -1372,9 +1550,10 @@ function renderMiasReal() {
   const anulando = new Set(cola.filter(x => x.tipo === "anular" && x.estado === "pendiente").map(x => x.args.p_que + x.args.p_id));
   cola.forEach(x => {
     if (x.tipo === "anular") return;
-    const txt = x.tipo === "ronda" ? "Ronda " + fDiaHora(Date.parse(x.args.p_medido_en)) + " · " + x.args.p_items.map(m => "BR " + m.br + ": " + L.fmtM(m.d)).join(" · ") : "Novedad " + fDiaHora(Date.parse(x.args.p_n.t)) + " · " + (x.texto || "");
+    const txt = x.tipo === "ronda" ? "Ronda " + fDiaHora(Date.parse(x.args.p_medido_en)) + " · " + x.args.p_items.map(m => "BR " + m.br + ": " + L.fmtM(m.d)).join(" · ")
+      : x.tipo === "foto" ? "Foto de la BR " + x.br + " · " + fDiaHora(Date.parse(x.args.p_f.t)) : "Novedad " + fDiaHora(Date.parse(x.args.p_n.t)) + " · " + (x.texto || "");
     const estado = x.estado === "rechazado" ? '<em class="mal">Rechazada: ' + esc(x.error) + "</em>" : "<em>Sin enviar todavía</em>";
-    it.push({ t: Date.parse(x.tipo === "ronda" ? x.args.p_medido_en : x.args.p_n.t), h: "<li><span>" + esc(txt) + "<br>" + estado + '</span><button type="button" class="btn chi" data-quitar="' + esc(x.idCola) + '">' + (x.estado === "rechazado" ? "Quitar" : "No enviar") + "</button></li>" });
+    it.push({ t: Date.parse(x.tipo === "ronda" ? x.args.p_medido_en : x.tipo === "foto" ? x.args.p_f.t : x.args.p_n.t), h: "<li><span>" + esc(txt) + "<br>" + estado + '</span><button type="button" class="btn chi" data-quitar="' + esc(x.idCola) + '">' + (x.estado === "rechazado" ? "Quitar" : "No enviar") + "</button></li>" });
   });
   const rondas = {};
   S.mediciones.forEach(m => { if (m.origen !== "manual" || m.por !== nombre || m.t < desde) return; const k = m.ronda || "t" + m.t; (rondas[k] = rondas[k] || []).push(m); });
@@ -1396,6 +1575,9 @@ $("#mias").addEventListener("click", async ev => {
   const q = ev.target.closest("[data-quitar]");
   if (q) {
     if (!q.dataset.paso) { q.dataset.paso = "1"; q.textContent = "Confirmar"; q.classList.add("pel"); return; }
+    // Si se saca una ronda, también sus fotos (la base no las aceptaría sin la medición).
+    const x = con.cola().find(y => y.idCola === q.dataset.quitar);
+    if (x && x.tipo === "ronda") { const ids = x.args.p_items.map(m => m.cliente_id); con.cola().forEach(y => { if (y.tipo === "foto" && ids.includes(y.args.p_f.de)) con.quitar(y.idCola); }); }
     con.quitar(q.dataset.quitar); renderMias(); estadoConexion(); if (est.vista === "ver") renderVer(); return;
   }
   const b = ev.target.closest("[data-anular]"); if (!b) return;
@@ -1432,7 +1614,7 @@ function irA(v) {
   est.vista = v;
   $("#v-ver").hidden = v !== "ver"; $("#v-cargar").hidden = v !== "cargar";
   $("#b-ver").setAttribute("aria-pressed", String(v === "ver")); $("#b-cargar").setAttribute("aria-pressed", String(v === "cargar"));
-  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); }
+  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); if (REAL && !gpsVigente()) pedirUbicacion(); }
   window.scrollTo(0, 0);
 }
 $("#b-ver").addEventListener("click", () => irA("ver"));
