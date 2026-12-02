@@ -1,0 +1,52 @@
+# Latido diario: llama una vez por día a la base para que el plan gratuito de Supabase
+# no la pause por inactividad (lo hace tras una semana sin uso).
+# No lee datos ni usa claves: sólo la dirección y la clave pública de conexion.json,
+# y la función app_latido(), que devuelve la hora del servidor.
+#
+# GitHub apaga las tareas programadas de un repositorio público si pasan 60 días sin
+# cambios en el repositorio. Para que eso no pase, si el último cambio tiene más de
+# 45 días, la tarea deja un commit vacío.
+name: Latido diario de la base
+
+on:
+  schedule:
+    - cron: "17 10 * * *"   # todos los días a las 10:17 UTC (07:17 en Mendoza)
+  workflow_dispatch:         # para correrla a mano desde la pestaña Actions
+
+permissions:
+  contents: write
+
+jobs:
+  latido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Llamar a la base
+        run: |
+          URL=$(jq -r .url conexion.json)
+          CLAVE=$(jq -r .clavePublica conexion.json)
+          for intento in 1 2 3; do
+            codigo=$(curl -s -o respuesta.txt -w "%{http_code}" -X POST "$URL/rest/v1/rpc/app_latido" \
+              -H "apikey: $CLAVE" -H "Content-Type: application/json" -d '{}')
+            echo "Intento $intento: HTTP $codigo · $(cat respuesta.txt)"
+            if [ "$codigo" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::La base no respondió al latido. Revisar si el proyecto de Supabase está pausado."
+          exit 1
+
+      - name: Mantener viva la tarea programada
+        run: |
+          ultimo=$(git log -1 --format=%ct)
+          dias=$(( ( $(date +%s) - ultimo ) / 86400 ))
+          echo "Último cambio en el repositorio: hace $dias días"
+          if [ "$dias" -ge 45 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Latido mensual: mantiene activa la tarea programada"
+            git push
+          fi
