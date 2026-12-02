@@ -1436,7 +1436,7 @@ $("#b-cargar").addEventListener("click", () => irA("cargar"));
 
 /* ============================ APP REAL: ENTRADA, DATOS Y CONEXIÓN ============================ */
 const TXT_MIAS = "Las últimas 24 horas. Nada se borra: una carga equivocada se anula y queda tachada. Lo tuyo lo podés anular hasta 2 horas después de cargarlo.";
-let iniciado = false, enLinea = true, refrescando = null;
+let iniciado = false, enLinea = true, errorBase = null, refrescando = null;
 function mostrarPantalla(cual) {
   $("#entrada").hidden = cual !== "entrada";
   $("#cargando").hidden = cual !== "cargando";
@@ -1453,10 +1453,11 @@ function estadoConexion(r) {
   if (!REAL) return;
   if (r && (r.red || r.clave)) enLinea = false;
   const d = con.copia().datos, pend = con.cola().filter(x => x.estado === "pendiente").length;
-  let t = enLinea ? "En línea" : "Sin conexión";
+  // «Sin conexión» es falta de señal; «Error en la base» es que la base contestó con un error (avisar a DIRCAS).
+  let t = errorBase ? "Error en la base" : enLinea ? "En línea" : "Sin conexión";
   if (d && d.recibido) t += " · datos de las " + fHora(d.recibido);
   if (pend) t += " · " + pend + (pend === 1 ? " carga sin enviar" : " cargas sin enviar");
-  const el = $("#modo"); el.textContent = t; el.classList.toggle("off", !enLinea || pend > 0);
+  const el = $("#modo"); el.textContent = t; el.classList.toggle("off", !!errorBase || !enLinea || pend > 0);
 }
 function arrancarApp() {
   if (iniciado) { if (est.vista === "ver") renderVer(); else { actualizarAntes(); renderMias(); } return; }
@@ -1474,9 +1475,9 @@ async function refrescar() {
       if (e.clave) { con.salir(); iniciado = false; pedirClave("La clave ya no sirve. Pedí una nueva a DIRCAS."); return; }
       r = Object.assign(con.copia(), { enLinea: false, error: e });
     }
-    enLinea = r.enLinea;
+    enLinea = r.enLinea; errorBase = r.error && !r.error.red ? r.error.message : null;
     if (!r.datos || !r.capas) {
-      if (!iniciado) { mostrarPantalla("cargando"); $("#cargando").textContent = "No se pudo conectar con la base" + (r.error ? " (" + r.error.message + ")" : "") + ". Se vuelve a intentar solo cada minuto."; }
+      if (!iniciado) { mostrarPantalla("cargando"); $("#cargando").textContent = (errorBase ? "La base respondió con un error. Avisá a DIRCAS con este texto: «" + errorBase + "»." : "No hay conexión con la base. Revisá la señal.") + " Se vuelve a intentar solo cada minuto."; }
       estadoConexion(); return;
     }
     aplicarServidor(r); arrancarApp(); estadoConexion();
