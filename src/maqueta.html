@@ -1150,6 +1150,10 @@ if (!REAL) {
   $("#pie-modo").textContent = "Datos de la base del DGI. La página se actualiza sola cada minuto. Lo que se carga sin señal queda guardado en el celular y se envía cuando vuelve la conexión.";
   $("#mias-baj").textContent = TXT_MIAS;
   $("#pie-salir").hidden = false;
+  // Guarda la página en el celular para que abra sin señal (sólo en un sitio seguro: https o la PC local).
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127.0.0.1)$/.test(location.hostname))) {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* sin service worker la app anda igual, pero no abre sin señal */ });
+  }
   if (con.sesion()) entrarConSesion(); else pedirClave();
   setInterval(() => { if (document.visibilityState === "visible") refrescar(); }, 60000);
   window.addEventListener("online", refrescar);

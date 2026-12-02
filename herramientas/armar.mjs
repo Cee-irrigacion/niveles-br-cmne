@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import crypto from "node:crypto";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const leer = (p) => fs.readFileSync(path.join(RAIZ, p), "utf8");
@@ -26,7 +27,7 @@ function armar(piezas) {
   new Function(html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>")));
   return html;
 }
-const completa = (html, titulo) => [
+const completa = (html, titulo, app) => [
   "<!doctype html>",
   '<html lang="es">',
   "<head>",
@@ -35,6 +36,7 @@ const completa = (html, titulo) => [
   '<meta name="theme-color" content="#0A2740">',
   '<meta name="robots" content="noindex">',
   "<title>" + titulo + "</title>",
+  ...(app ? ['<link rel="manifest" href="manifest.webmanifest">', '<link rel="icon" href="icono.svg" type="image/svg+xml">', '<link rel="apple-touch-icon" href="icono.svg">', '<meta name="apple-mobile-web-app-capable" content="yes">'] : []),
   "<style>[hidden]{display:none!important}img{max-width:100%}</style>",
   "</head>",
   "<body>",
@@ -55,8 +57,23 @@ const real = (conexion) => armar({
 });
 const conexion = JSON.parse(leer("conexion.json"));
 const quitarMaqueta = (h) => h.replace('<span class="maq" id="modo">Maqueta</span>', '<span class="maq" id="modo">Conectando…</span>');
-escribir("docs/index.html", completa(quitarMaqueta(real(conexion)), "Niveles BR · CMNE"));
-escribir("previa/app.html", completa(quitarMaqueta(real(PRUEBA_LOCAL)), "Niveles BR · prueba local"));
+// Página, service worker (para abrir sin señal), manifiesto (para instalarla) e ícono.
+function app(carpeta, pagina, conex, titulo) {
+  const html = completa(quitarMaqueta(real(conex)), titulo, true);
+  escribir(carpeta + "/" + (pagina === "./" ? "index.html" : pagina.slice(2)), html);
+  const huella = crypto.createHash("sha1").update(html).update(leer("src/sw.js")).update(leer("src/icono.svg")).digest("hex").slice(0, 12);
+  escribir(carpeta + "/sw.js", leer("src/sw.js").replace("\"__VERSION__\"", JSON.stringify(huella)).replace("\"__PAGINA__\"", JSON.stringify(pagina)));
+  escribir(carpeta + "/icono.svg", leer("src/icono.svg"));
+  escribir(carpeta + "/manifest.webmanifest", JSON.stringify({
+    name: "Niveles en bocas de registro · CMNE", short_name: "Niveles BR", lang: "es",
+    description: "Carga y visor de niveles en las bocas de registro de la Colectora Máxima Noreste.",
+    start_url: pagina, scope: "./", display: "standalone", orientation: "portrait",
+    background_color: "#0A2740", theme_color: "#0A2740",
+    icons: [{ src: "icono.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+  }, null, 2) + "\n");
+}
+app("docs", "./", conexion, "Niveles BR · CMNE");
+app("previa", "./app.html", PRUEBA_LOCAL, "Niveles BR · prueba local");
 
 // --- Maqueta (sólo con los datos de trabajo) ---
 if (existe("src/semilla.js") && existe("datos/datos_base.json")) {

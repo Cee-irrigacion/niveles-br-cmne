@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0A2740"/>
+  <!-- boca de registro vista de costado: tapa, pozo, agua y línea del nivel crítico -->
+  <rect x="150" y="96" width="212" height="26" rx="8" fill="#E8F1F8"/>
+  <path d="M176 122v270a24 24 0 0 0 24 24h112a24 24 0 0 0 24-24V122" fill="none" stroke="#E8F1F8" stroke-width="22"/>
+  <path d="M187 268q35-18 69 0t69 0V392a13 13 0 0 1-13 13H200a13 13 0 0 1-13-13z" fill="#2596D1"/>
+  <path d="M132 210h248" stroke="#E25555" stroke-width="14" stroke-dasharray="26 16" stroke-linecap="round"/>
+</svg>
