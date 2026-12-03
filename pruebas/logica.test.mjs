@@ -163,3 +163,39 @@ test("lluvia del período: suma lo que sube el acumulado, aguanta el reinicio di
   assert.deepEqual([r[1].intMax, r[1].tPrimera], [6, null]);
   assert.deepEqual(L.lluviaPeriodo([], T0, T0 + MIN), []);
 });
+
+test("mensajes del grupo: con y sin encabezado de WhatsApp, avisos y lo que no se entiende", () => {
+  const txt = [
+    "[20:32, 10/1/2026] Técnico de guardia: Fecha 10/01/2026",
+    "20:20h",
+    "",
+    "* BR01 Nivel líquido 1,47m.",
+    "* BR02 nivel líquido 1.62 m",
+    "[20:40, 10/1/2026] Técnico de guardia: No hay colapso. Se sigue midiendo.",
+    "",
+    "Fecha 10/01/2026",
+    "18:45h",
+    "Se informa que hay carga hidráulica.",
+    "* BR01 Nivel líquido 1,11m.",
+    "* BR02 desbordando",
+    "10/1/26, 21:05 - Técnico de guardia: * BR01 Nivel líquido 2,04m.",
+    "* BR 7 sin novedades",
+    "* BR01 Nivel líquido 0,9m.",
+  ].join("\n");
+  const r = L.leerMensajes(txt);
+  assert.deepEqual(r.rondas.map((x) => [x.p.dia, x.p.mes, x.p.anio, x.p.hora, x.p.min, x.autor, x.items.map((i) => [i.br, i.d, i.des])]), [
+    [10, 1, 2026, 20, 20, "Técnico de guardia", [[1, 1.47, false], [2, 1.62, false]]],
+    [10, 1, 2026, 18, 45, null, [[1, 1.11, false], [2, 0, true]]],
+    // Sin «Fecha» ni hora: vale la hora del mensaje; si una BR se repite, queda la última.
+    [10, 1, 2026, 21, 5, "Técnico de guardia", [[1, 0.9, false]]],
+  ]);
+  assert.deepEqual(r.avisos.map((x) => [x.p.hora + ":" + x.p.min, x.txt]), [
+    ["20:40", "No hay colapso. Se sigue midiendo."],
+    ["18:45", "Se informa que hay carga hidráulica."],
+    ["21:5", "BR 7 sin novedades"],
+  ]);
+  assert.deepEqual(r.problemas, []);
+  assert.deepEqual(L.leerMensajes("* BR01 Nivel líquido 1,20m").problemas, ["Mediciones sin fecha u hora: BR 1."]);
+  // Hora de Mendoza: UTC−3.
+  assert.equal(new Date(L.mendozaMs({ dia: 10, mes: 1, anio: 2026, hora: 20, min: 20 })).toISOString(), "2026-01-10T23:20:00.000Z");
+});

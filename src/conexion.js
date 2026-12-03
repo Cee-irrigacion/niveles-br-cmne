@@ -88,6 +88,12 @@
         // Lluvia de AEMSA (base/04_lluvia.sql): igual, opcional.
         try { datos.lluvia = await rpc("app_lluvia", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.lluvia = null; }
+        // Y la de las últimas 3 horas, para el tablero de situación (aunque no haya evento abierto).
+        if (datos.lluvia) {
+          const h = ahora();
+          try { datos.lluviaAhora = await rpc("app_lluvia", { p_clave: s.clave, p_desde: new Date(h - 3 * 3600000).toISOString(), p_hasta: new Date(h).toISOString() }); }
+          catch (e) { if (e.red) throw e; datos.lluviaAhora = null; }
+        } else datos.lluviaAhora = null;
         datos.recibido = ahora();
         escribir("datos", datos);
         return { datos, capas: leer("capas", null), enLinea: true, error: null };

@@ -4,8 +4,8 @@ Aplicación web para celular de la Dirección de Regulación y Control de Agua y
 
 Tiene dos partes:
 
-- **Cargar:** personal del operador, parado junto a una boca de registro, anota la distancia de la tapa al agua. La app le arma el mensaje para el grupo de avisos.
-- **Ver:** quien sigue la contingencia ve cada boca en un esquema y en un mapa, con su estado respecto del nivel crítico y cómo viene evolucionando.
+- **Cargar:** personal del operador, parado junto a una boca de registro, anota la distancia de la tapa al agua. La app le arma el mensaje para el grupo de avisos. Las maniobras de los planes se cargan con dos toques, y las mediciones que llegaron sólo por el grupo de WhatsApp se pueden pegar tal como vienen.
+- **Ver:** arriba, un tablero de situación (estado general, planes A y B, margen de cada boca y qué hay que hacer); debajo, cada boca en un esquema y en un mapa, con su estado respecto del nivel crítico y cómo viene evolucionando. Un dato viejo nunca se muestra como si fuera de ahora.
 
 Sirve de apoyo al protocolo de contingencias de la colectora (Resolución 1328/26 del DGI), que pide dar vista al DGI de los niveles en las bocas que disparan los planes.
 

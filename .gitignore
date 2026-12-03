@@ -4,6 +4,7 @@ src/semilla.js
 datos/
 privado/
 pruebas/planilla.test.mjs
+pruebas/mensajes_*.txt
 Niveles_BR_CMNE.html
 previa/
 

@@ -62,18 +62,61 @@ main{padding-bottom:104px}
 .card > h2{font-size:16px;font-weight:650;margin:0}
 .card > .baj{font-size:12.5px;color:var(--txt-3);margin:2px 0 12px}
 
-/* Titular */
-.titular{margin-top:-32px;border-radius:var(--r-lg);box-shadow:var(--sh-3);border:1px solid var(--line);background:var(--card);padding:16px;border-left:5px solid var(--c)}
-.tit{display:flex;gap:12px;align-items:flex-start}
-.tit-ico{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ct)}
-.tit-ico svg{width:24px;height:24px}
-.tit h2{margin:0;font-size:clamp(20px,5.4vw,25px);font-weight:660;letter-spacing:-.02em;line-height:1.2;color:var(--ct);text-wrap:balance}
-.tit p{margin:4px 0 0;font-size:14px;color:var(--txt-2)}
-.planes{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
-.planes li{display:flex;flex-direction:column;gap:1px;font-size:13.5px;padding:8px 10px;border-radius:10px;background:var(--line-2)}
-.planes b{font-weight:650}
-.planes .pl-n{color:var(--txt-2)} .planes .pl-n b{color:var(--txt)}
-.planes .on{color:var(--st-critico-t);font-weight:650}
+/* Tablero de situación: lo primero que se ve. Color + ícono + palabra, nunca color solo. */
+.tablero{margin-top:-32px;display:flex;flex-direction:column;gap:10px}
+.tablero > .aviso{margin:0;box-shadow:var(--sh-2)}
+.sit{border-radius:var(--r-lg);box-shadow:var(--sh-3);background:var(--card);border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));overflow:hidden}
+.sit-cab{display:flex;gap:14px;align-items:center;padding:16px;background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.sit-ico{flex:none;width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:var(--c);color:#fff}
+.sit.e-atencion .sit-ico{color:#3B2A00}
+.sit-ico svg{width:34px;height:34px}
+.sit-rot{font-size:11.5px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--txt-2);margin:0}
+.sit-est{font-size:clamp(28px,8.6vw,40px);font-weight:760;letter-spacing:.005em;line-height:1.05;margin:2px 0 3px;color:var(--ct);text-transform:uppercase}
+.sit-txt{margin:0;font-size:14.5px;line-height:1.4;color:var(--txt)}
+.hechos{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 12px;border-top:1px solid color-mix(in srgb,var(--c) 25%,var(--line))}
+.hecho{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 10px;border-radius:999px;background:var(--line-2);color:var(--txt-2);line-height:1.3}
+.hecho svg{width:15px;height:15px;flex:none}
+.hecho.mal{background:color-mix(in srgb,var(--st-atencion) 20%,transparent);color:var(--st-atencion-t);font-weight:650}
+.pl2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.plc{background:var(--card);border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));border-top:5px solid var(--c);border-radius:var(--r);padding:11px 12px 12px;box-shadow:var(--sh-1);display:flex;flex-direction:column;gap:3px;min-width:0}
+.plc-cab{display:flex;justify-content:space-between;align-items:center;gap:4px 6px;flex-wrap:wrap}
+.plc-cab b{font-size:19px;font-weight:760;letter-spacing:.01em}
+.plc .que{font-size:12px;color:var(--txt-3);line-height:1.3}
+.plc .disp{font-size:12.5px;color:var(--txt-2)}
+.plc .det{font-size:13.5px;line-height:1.35;margin-top:3px}
+.mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mgt{border:1.5px solid color-mix(in srgb,var(--c) 55%,var(--line));background:color-mix(in srgb,var(--c) 11%,var(--card));border-radius:var(--r);padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;color:var(--txt);box-shadow:var(--sh-1)}
+.mgt .br{font-weight:700;font-size:14px}
+.mgt .cm{font-size:clamp(27px,8.4vw,36px);font-weight:760;line-height:1.05;color:var(--ct);letter-spacing:-.02em}
+.mgt .cm.chico{font-size:clamp(17px,5vw,22px);line-height:1.6}
+.mgt .u{font-size:11px;color:var(--txt-3);margin-top:-2px}
+.mgt .es{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--ct);margin-top:3px;white-space:nowrap}
+.mgt .es svg{width:12px;height:12px;flex:none}
+.mgt .tn{display:inline-flex;align-items:center;gap:2px;font-size:11px;color:var(--txt-2)}
+.mgt .tn svg{width:12px;height:12px;flex:none}
+.pend{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--sh-1)}
+.pend h3{margin:0 0 8px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--txt-3)}
+.pend ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.pend li,.pend .nada{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.35;margin:0}
+.pend svg{width:19px;height:19px;flex:none;color:var(--ct)}
+.pend li.e-critico span,.pend li.e-desborde span{font-weight:650}
+.e-plan{--c:var(--inst);--ct:var(--inst)} .e-fin{--c:var(--st-sindato);--ct:var(--st-sindato-t)}
+@media (max-width:359px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))} .pl2{grid-template-columns:1fr}}
+/* Clave con la que se entró (encabezado) */
+.cuenta{margin-top:10px;display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--nav-txt-2)}
+.cuenta button{background:transparent;border:1px solid rgba(255,255,255,.45);color:var(--nav-txt);border-radius:999px;padding:4px 12px;min-height:34px;font-size:12.5px;font-weight:650}
+.cuenta button.pel{border-color:#ffb0b0;color:#ffd6d6}
+/* Novedades de un toque */
+.acc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.acc button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:66px;padding:9px 12px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;font-weight:650;font-size:15px;line-height:1.25;color:var(--txt)}
+.acc button small{font-weight:400;font-size:12px;color:var(--txt-3)}
+.acc button.arm{border-color:var(--inst);background:var(--inst);color:#fff}
+.acc button.arm small{color:#fff;font-weight:650}
+details.mas{margin-top:10px;border-top:1px solid var(--line-2);padding-top:8px}
+details.mas summary{cursor:pointer;font-size:13.5px;color:var(--inst);font-weight:650;min-height:36px;display:flex;align-items:center}
+.lista li.no{opacity:.6}
+.lista .pgl{align-items:flex-start;min-height:0}
+.lista .pgl input{margin-top:2px}
 .corte{margin:10px 0 0;font-size:12.5px;color:var(--txt-3)}
 .aviso{margin:10px 0 0;padding:9px 11px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--st-atencion) 16%,transparent);color:var(--txt);border:1px solid color-mix(in srgb,var(--st-atencion) 45%,transparent)}
 .aviso.repaso{background:var(--inst-cla);border-color:color-mix(in srgb,var(--inst) 30%,transparent)}
@@ -227,6 +270,7 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
     <div class="org"><span>Departamento General de Irrigación · DIRCAS</span><span class="maq" id="modo">Maqueta</span></div>
     <h1>Niveles en bocas de registro</h1>
     <p>Colectora Máxima Noreste · calle 2 de Mayo, Los Corralitos, Guaymallén</p>
+    <div class="cuenta" id="cuenta" hidden><span id="cuenta-txt"></span><button type="button" id="cambiar-clave">Cambiar clave</button></div>
   </div>
 </header>
 
@@ -246,7 +290,7 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 
   <!-- ======================= VER ======================= -->
   <div class="vista" id="v-ver">
-    <section class="titular" id="titular" aria-live="polite"></section>
+    <section class="tablero" id="titular" aria-live="polite" aria-label="Estado de situación"></section>
 
     <section aria-label="Momento que se muestra">
       <p class="rot">Estás viendo</p>
@@ -337,19 +381,27 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 
     <section class="card" id="c-nov">
       <h2>Novedad</h2>
-      <p class="baj">Para avisar una maniobra: inicio o fin de un plan, pedido de autorización, encendido o apagado de la motobomba.</p>
-      <form id="f-nov" novalidate>
-        <div class="dos">
-          <label class="campo-l" for="n-tipo">Qué pasó<select id="n-tipo"></select></label>
-          <label class="campo-l" for="n-hora">Hora<input id="n-hora" type="datetime-local"></label>
-          <label class="campo-l" for="n-caudal" id="l-caudal">Caudal (l/s)<input id="n-caudal" inputmode="decimal" autocomplete="off"></label>
-          <label class="campo-l" for="n-rpm" id="l-rpm">Vueltas del motor (rpm)<input id="n-rpm" inputmode="numeric" autocomplete="off"></label>
-          <label class="campo-l" for="n-vol" id="l-vol">Volumen acumulado (m³)<input id="n-vol" inputmode="decimal" autocomplete="off"></label>
+      <p class="baj">Tocá lo que pasó y tocá de nuevo para confirmar: se guarda con la hora de ahora. Aparecen sólo las maniobras que corresponden según cómo están los planes.</p>
+      <div class="acc" id="n-acc"></div>
+      <div class="fila-btn" style="margin-top:8px"><button type="button" class="btn chi" id="n-todas">Ver todas las opciones</button></div>
+      <details class="mas" id="n-mas">
+        <summary>Otra hora, caudal o detalle (opcional)</summary>
+        <div class="dos" style="margin-top:6px">
+          <label class="campo-l" for="n-hora">Hora, si no fue recién<input id="n-hora" type="datetime-local"></label>
+          <label class="campo-l" for="n-caudal" id="l-caudal" hidden>Caudal (l/s)<input id="n-caudal" inputmode="decimal" autocomplete="off"></label>
+          <label class="campo-l" for="n-rpm" id="l-rpm" hidden>Vueltas del motor (rpm)<input id="n-rpm" inputmode="numeric" autocomplete="off"></label>
         </div>
-        <label class="campo-l" for="n-txt" style="margin-top:10px">Detalle (opcional)<textarea id="n-txt" rows="2"></textarea></label>
-        <p class="error-form" id="n-error" hidden></p>
-        <button type="submit" class="btn pri gra" style="margin-top:10px">Guardar novedad</button>
-      </form>
+        <label class="campo-l" for="n-txt" style="margin-top:10px">Detalle<textarea id="n-txt" rows="2"></textarea></label>
+      </details>
+      <p class="error-form" id="n-error" hidden></p>
+    </section>
+
+    <section class="card" id="c-pegar">
+      <h2>Pasar mensajes del grupo de WhatsApp</h2>
+      <p class="baj">Si las mediciones llegaron por el grupo y nadie las cargó en la app, copiá uno o varios mensajes y pegalos acá. La app reconoce la fecha, la hora y cada BR; revisá la lista antes de cargar.</p>
+      <label class="campo-l" for="p-txt">Mensajes<textarea id="p-txt" rows="5" spellcheck="false" placeholder="Fecha 15/01/2027&#10;20:20h&#10;* BR08 Nivel líquido 1,45m.&#10;…"></textarea></label>
+      <div class="fila-btn" style="margin-top:8px"><button type="button" class="btn" id="p-leer">Leer los mensajes</button></div>
+      <div id="p-res"></div>
     </section>
 
     <section class="card" id="c-mias">
@@ -436,10 +488,10 @@ function aplicarServidor(r) {
   // Fotos (sin la imagen: se baja al tocarla) y distancia del celular a la boca, por medición.
   const ex = d.extras || {}; FOTOS_OK = !!d.extras;
   FOTOS = {}; (ex.fotos || []).forEach(f => { (FOTOS[f.med] = FOTOS[f.med] || []).push(f.id); });
-  LLUVIA = d.lluvia || null;
+  LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null;
   UBIC = {}; (ex.gps || []).forEach(g => { UBIC[g.med] = g; });
 }
-let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
+let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
 // Fotos que todavía están en la cola del celular, por cliente_id de la medición.
 function fotosCola() { const o = {}; if (REAL) con.cola().forEach(x => { if (x.tipo === "foto") (o[x.args.p_f.de] = o[x.args.p_f.de] || []).push(x.idCola); }); return o; }
 
@@ -509,59 +561,156 @@ function tendTxt(r) {
   return r.tend === "estable" ? "estable" : vt + " cm/min";
 }
 
-/* ============================ TITULAR ============================ */
+/* ============================ TABLERO DE SITUACIÓN ============================ */
+// Lo primero que se ve: estado general, planes, margen de cada boca y qué hay que hacer.
+// Un dato viejo nunca se muestra como si fuera de ahora: pasa a «Sin dato reciente» y dice qué marcaba.
+const SVG_A = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+const ICO_RELOJ = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+const ICO_LLUVIA = SVG_A + '<path d="M7 14.5a4 4 0 1 1 1.3-7.8A5.5 5.5 0 0 1 18.6 9a3 3 0 0 1-.6 5.5H7z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/></svg>';
+const ICO_EVENTO = SVG_A + '<path d="M5 21V4h11l-2.5 4L16 12H5"/></svg>';
+const ICO_MARCHA = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z" fill="currentColor"/></svg>';
+const ICO_PARADO = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z" fill="currentColor"/></svg>';
+const ICO_ESPERA = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>';
+const pillI = (e, ico, txt) => '<span class="pill e-' + e + '">' + ico + esc(txt) + "</span>";
+
+// Lluvia de las últimas 3 horas en las estaciones de AEMSA (sólo si el recolector está prendido).
+function lluviaAhora(t) {
+  const lec = LLUVIA_AHORA && LLUVIA_AHORA.lecturas;
+  if (!lec || !lec.length) return null;
+  const R = L.lluviaPeriodo(lec, t - 3 * 3600000, t);
+  if (!R.length) return null;
+  const llueve = R.filter(r => t - r.ultima.t < 40 * 60000 && Number(r.ultima.int) > 0).sort((a, b) => Number(b.ultima.int) - Number(a.ultima.int))[0];
+  if (llueve) return { mal: true, ico: ICO_LLUVIA, txt: "Llueve: " + fMm(Number(llueve.ultima.int)) + " mm/h en " + llueve.est };
+  if (R[0].mm > 0) return { ico: ICO_LLUVIA, txt: "Llovió " + fMm(R[0].mm) + " mm en 3 h (" + R[0].est + ")" };
+  return { ico: ICO_LLUVIA, txt: "Sin lluvia en AEMSA (últimas 3 h)" };
+}
+
 function renderTitular(R, t) {
-  const vivos = R.filter(r => r.ultima && !r.viejo);
-  const des = vivos.filter(r => r.estado === "desborde"), cri = vivos.filter(r => r.estado === "critico"), ate = vivos.filter(r => r.estado === "atencion");
+  const ahora = est.momento === "ahora";
   const nom = r => "BR " + r.boca.br;
-  const ult = R.filter(r => r.ultima).map(r => r.ultima.t), tUlt = ult.length ? Math.max.apply(null, ult) : null;
-  let e, h, p;
-  const cerca = () => ate.length ? " " + lista(ate.sort((a, b) => a.margenCm - b.margenCm).map(r => nom(r) + " a " + r.margenCm + " cm")) + " del crítico." : "";
-  if (!vivos.length) {
-    e = "sindato"; h = "Sin mediciones recientes";
-    p = tUlt ? "La última ronda es del " + fDia(tUlt) + " a las " + fHora(tUlt) + " (" + fEdad((t - tUlt) / 60000) + "). Con eso no se puede decir cómo está la colectora ahora." : "Todavía no hay mediciones cargadas.";
-  } else if (des.length) {
-    e = "desborde"; h = des.length === 1 ? "1 boca desbordando" : des.length + " bocas desbordando";
-    p = lista(des.map(nom)) + (des.length === 1 ? " desborda." : " desbordan.") + (cri.length ? " " + lista(cri.map(nom)) + " en nivel crítico." : "") + cerca();
-  } else if (cri.length) {
-    e = "critico"; h = cri.length === 1 ? "1 boca en nivel crítico" : cri.length + " bocas en nivel crítico";
-    p = lista(cri.map(nom)) + (cri.length === 1 ? " llegó al nivel crítico." : " llegaron al nivel crítico.") + cerca();
-  } else if (ate.length) {
-    e = "atencion"; h = ate.length === 1 ? "1 boca cerca del nivel crítico" : ate.length + " bocas cerca del nivel crítico";
-    p = cerca().trim();
-  } else {
-    const peor = vivos.slice().sort((a, b) => a.margenCm - b.margenCm)[0];
-    e = "normal"; h = "Niveles normales"; p = "La más alta es " + nom(peor) + ", a " + peor.margenCm + " cm del crítico.";
-  }
-  // Los planes se cuentan dentro del evento que se está viendo: lo de una tormenta anterior no arrastra.
-  const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
-  const hd = t0 => t0 == null ? "" : fHora(t0) + (fDia(t0) !== fDia(t) ? " del " + fDia(t0) : "");
-  // Con el plan en marcha: si las bocas del plan ya se recuperaron, a qué hora corresponde cortar (1 h después).
-  const corte = (plan, P0) => {
-    if (P0.estado !== "activo") return "";
-    const r = L.recuperacion(MON.filter(b => b.plan === plan), mediciones(), t);
-    if (!r || r.tRecupera < P0.desde) return "";
-    return t >= r.tCorte ? ". Nivel recuperado a las " + hd(r.tRecupera) + ": <b>corresponde cortar desde las " + hd(r.tCorte) + "</b>. Si ya se cortó, cargá el fin." : ". Nivel recuperado a las " + hd(r.tRecupera) + ": se puede cortar a las " + hd(r.tCorte) + ".";
+  const conDato = R.filter(r => r.ultima), vivos = conDato.filter(r => !r.viejo), viejas = R.filter(r => !r.ultima || r.viejo);
+  const tUlt = conDato.length ? Math.max.apply(null, conDato.map(r => r.ultima.t)) : null;
+  const porMargen = (a, b) => a.margenCm - b.margenCm;
+  const hd = t0 => fHora(t0) + (fDia(t0) !== fDia(t) ? " del " + fDia(t0) : "");
+  // Lo que importa de un grupo de bocas: desbordes, críticos y las que están cerca.
+  const resumen = rs => {
+    const out = [];
+    rs.filter(r => r.estado === "desborde").forEach(r => out.push(nom(r) + " desborda"));
+    rs.filter(r => r.estado === "critico").sort(porMargen).forEach(r => out.push(nom(r) + (r.margenCm < 0 ? " pasó el crítico por " + (-r.margenCm) + " cm" : " en el nivel crítico")));
+    rs.filter(r => r.estado === "atencion").sort(porMargen).forEach(r => out.push(nom(r) + " a " + r.margenCm + " cm"));
+    return out.join(" · ");
   };
-  const txA = { inactivo: "sin activar", activo: '<span class="on">En marcha desde las ' + hd(P.A.desde) + "</span>" + corte("A", P.A), finalizado: "terminó a las " + hd(P.A.desde) }[P.A.estado];
-  const cau = P.B.caudal != null ? ", " + fNum(P.B.caudal) + " l/s" + (P.B.rpm != null ? " a " + fNum(P.B.rpm) + " rpm" : "") : "";
-  const txB = {
-    inactivo: "sin activar",
-    pedido: '<span class="on">Autorización pedida a las ' + hd(P.B.desde) + "</span>" + cau + ". Sin respuesta cargada.",
-    autorizado: "autorizado a las " + hd(P.B.desde) + cau + ". Motobomba todavía sin encender.",
-    rechazado: "pedido rechazado a las " + hd(P.B.desde),
-    activo: '<span class="on">Motobomba encendida desde las ' + hd(P.B.desde) + "</span>" + cau + corte("B", P.B),
-    finalizado: "motobomba apagada a las " + hd(P.B.desde),
-  }[P.B.estado];
-  let pie = "";
-  if (tUlt) pie = '<p class="corte">Mediciones del ' + fDia(tUlt) + " a las " + fHora(tUlt) + (est.momento === "ahora" ? " · " + fEdad((t - tUlt) / 60000) : "") + ".</p>";
-  let av = "";
-  if (est.momento !== "ahora") av = '<p class="aviso repaso">Repaso del registro: ' + fFecha(t) + " a las " + fHora(t) + ". No es la situación de hoy.</p>";
-  else if (vivos.length < R.length && vivos.length) av = '<p class="aviso">Hay bocas sin medición reciente: ' + lista(R.filter(r => !r.ultima || r.viejo).map(nom)) + ".</p>";
+  const peorDe = rs => rs.reduce((m, r) => L.GRAVEDAD[r.estado] > L.GRAVEDAD[m] ? r.estado : m, "normal");
+
+  // ---- Estado general
+  let e, txt;
+  if (!vivos.length) {
+    e = "sindato";
+    txt = tUlt ? "Última ronda: " + fDiaHora(tUlt) + (ahora ? " (" + fEdad((t - tUlt) / 60000) + ")" : "") + ". " + (resumen(conDato) ? "Marcaba: " + resumen(conDato) + "." : "Marcaba niveles normales.") : "Todavía no hay mediciones cargadas.";
+  } else {
+    e = peorDe(vivos);
+    if (e === "normal") { const p = vivos.slice().sort(porMargen)[0]; txt = "Todas lejos del crítico. La más cerca: " + nom(p) + " a " + p.margenCm + " cm."; }
+    else txt = resumen(vivos) + ".";
+  }
+
+  // ---- Datos rápidos: edad del dato, hacia dónde va el agua, lluvia, evento
+  const hechos = [];
+  if (tUlt) {
+    hechos.push({ mal: ahora && viejas.length > 0, ico: ICO_RELOJ, txt: "Ronda de las " + hd(tUlt) + (ahora ? " · " + fEdad((t - tUlt) / 60000) : "") });
+    if (viejas.length && vivos.length) hechos.push({ mal: true, ico: ICO.sindato, txt: "Sin dato reciente: " + lista(viejas.map(nom)) });
+  }
+  const conTend = vivos.filter(r => r.tend), sube = conTend.filter(r => r.tend === "sube"), baja = conTend.filter(r => r.tend === "baja");
+  if (sube.length) hechos.push({ mal: true, ico: ICO.sube, txt: sube.length > 1 && sube.length === vivos.length ? "El agua sube en las " + sube.length + " bocas" : "El agua sube en " + lista(sube.map(nom)) });
+  else if (baja.length && baja.length === vivos.length) hechos.push({ ico: ICO.baja, txt: vivos.length > 1 ? "El agua baja en las " + vivos.length + " bocas" : "El agua baja" });
+  else if (baja.length) hechos.push({ ico: ICO.baja, txt: "El agua baja en " + lista(baja.map(nom)) });
+  else if (conTend.length) hechos.push({ ico: ICO.estable, txt: "Niveles estables" });
+  const ll = ahora ? lluviaAhora(t) : null;
+  if (ll) hechos.push(ll);
+  const cerrado = !!S.evento && S.evento.fin != null && t > S.evento.fin;
+  if (S.evento && t >= S.evento.inicio) hechos.push({ ico: ICO_EVENTO, txt: cerrado ? "Sin evento abierto (el último cerró el " + fDiaHora(S.evento.fin) + ")" : "Evento abierto desde el " + fDiaHora(S.evento.inicio) });
+
+  // ---- Planes y lo que hay que hacer
+  const pend = [];
+  vivos.filter(r => r.estado === "desborde").forEach(r => pend.push({ e: "desborde", txt: nom(r) + " desborda: agua en la vía pública. Cargá la novedad y avisá al grupo." }));
+  const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
+  const tarjeta = k => {
+    const bocas = R.filter(r => r.boca.plan === k), vb = bocas.filter(r => r.ultima && !r.viejo);
+    const enCrit = vb.filter(r => r.estado === "critico" || r.estado === "desborde"), cerca = vb.filter(r => r.estado === "atencion");
+    const Pk = P[k], desde = Pk.desde != null ? hd(Pk.desde) : "";
+    const sit = resumen(vb) || (vb.length ? (vb.length > 1 ? "Sus bocas, lejos del crítico" : nom(vb[0]) + " lejos del crítico") : "Sin dato reciente de " + lista(bocas.map(nom)));
+    const cau = k === "B" && Pk.caudal != null ? ", " + fNum(Pk.caudal) + " l/s" + (Pk.rpm != null ? " a " + fNum(Pk.rpm) + " rpm" : "") : "";
+    let es, ico, pil, det;
+    if (Pk.estado === "activo") {
+      es = "plan"; ico = ICO_MARCHA; pil = k === "A" ? "En marcha" : "Encendida";
+      det = (k === "A" ? "Derivando" : "Motobomba encendida") + " desde las " + desde + cau + ".";
+      const rc = L.recuperacion(MON.filter(b => b.plan === k), mediciones(), t);
+      if (rc && rc.tRecupera >= Pk.desde) {
+        if (t >= rc.tCorte) {
+          es = "atencion"; ico = ICO.atencion; pil = "Cortar";
+          det += " Nivel recuperado a las " + hd(rc.tRecupera) + ": corresponde cortar.";
+          if (!cerrado) pend.push({ e: "atencion", txt: "Cortar el Plan " + k + ": el nivel se recuperó a las " + hd(rc.tRecupera) + " y ya pasó la hora de margen." });
+        } else det += " Nivel recuperado: se puede cortar a las " + hd(rc.tCorte) + ".";
+      } else if (enCrit.length) det += " " + sit + ".";
+    } else if (k === "B" && (Pk.estado === "pedido" || Pk.estado === "autorizado")) {
+      const pedido = Pk.estado === "pedido";
+      es = cerrado ? "fin" : "atencion"; ico = cerrado ? ICO_PARADO : ICO.atencion; pil = pedido ? "Pedido" : "Autorizado";
+      det = (pedido ? "Autorización pedida a las " : "Autorizado a las ") + desde + (ahora && !cerrado ? " (" + fEdad((t - Pk.desde) / 60000) + ")" : "") + cau + ". " +
+        (cerrado ? "Sin respuesta cargada; el evento ya cerró." : pedido ? "Sin respuesta todavía." : "Motobomba sin encender.");
+      if (!cerrado) pend.push({ e: "atencion", txt: pedido ? "Autorizar o rechazar el Plan B: pedido a las " + desde + (ahora ? ", " + fEdad((t - Pk.desde) / 60000) : "") + "." : "Plan B autorizado a las " + desde + ": falta cargar que se encendió la motobomba." });
+    } else if (enCrit.length && !cerrado) {
+      es = "critico"; ico = ICO.critico; pil = k === "A" ? "Activar" : "Pedirlo";
+      det = sit + ".";
+      pend.push({ e: "critico", txt: k === "A" ? "Activar el Plan A (derivación al predio Oltra): " + sit + "." : "Pedir la autorización del Plan B al Subdelegado del Río Mendoza: " + sit + "." });
+    } else if (Pk.estado === "finalizado" || Pk.estado === "rechazado") {
+      es = "fin"; ico = ICO_PARADO; pil = Pk.estado === "rechazado" ? "Rechazado" : k === "A" ? "Terminado" : "Apagada";
+      det = (Pk.estado === "rechazado" ? "Pedido rechazado a las " : k === "A" ? "Terminó a las " : "Motobomba apagada a las ") + desde + ". " + sit + ".";
+    } else {
+      es = cerca.length ? "atencion" : vb.length ? "normal" : "sindato"; ico = cerca.length ? ICO.atencion : ICO_ESPERA; pil = cerca.length ? "En alerta" : "En espera";
+      det = sit + ".";
+    }
+    return '<div class="plc e-' + es + '"><div class="plc-cab"><b>Plan ' + k + "</b>" + pillI(es, ico, pil) + "</div>" +
+      '<span class="que">' + (k === "A" ? "Derivación al predio Oltra por el Ramo 12" : "Motobomba al Canal Pescara") + "</span>" +
+      '<span class="disp">Lo dispara' + (bocas.length > 1 ? "n " : " ") + esc(lista(bocas.map(nom))) + "</span>" +
+      '<span class="det">' + esc(det) + "</span></div>";
+  };
+  const planes = tarjeta("A") + tarjeta("B");
+  vivos.filter(r => r.eta != null && r.eta <= 120 && r.estado !== "critico" && r.estado !== "desborde").sort((a, b) => a.eta - b.eta)
+    .forEach(r => pend.push({ e: "atencion", txt: nom(r) + " llegaría al crítico " + (r.eta < 2 ? "en minutos" : "en unos " + Math.round(r.eta) + " min") + " si sigue subiendo a este ritmo." }));
+  // Pedir ronda sólo si hace falta: con un evento abierto o si lo último que se supo no era normal.
+  if (ahora && conDato.length && viejas.length && (eventoAbierto(t) || conDato.some(r => L.GRAVEDAD[r.estado] >= L.GRAVEDAD.atencion))) {
+    const todoNormal = conDato.every(r => r.estado === "normal") && P.A.estado !== "activo" && P.B.estado !== "activo";
+    pend.push({ e: "atencion", txt: (viejas.length === R.length ? "Pedir una ronda nueva: la última es de las " + hd(tUlt) + " (" + fEdad((t - tUlt) / 60000) + ")." : "Pedir medición de " + lista(viejas.map(nom)) + ": no tiene" + (viejas.length > 1 ? "n" : "") + " dato reciente.") +
+      (todoNormal && eventoAbierto(t) ? " Marcaba niveles normales: si la contingencia terminó, DIRCAS cierra el evento." : "") });
+  }
+  pend.sort((a, b) => L.GRAVEDAD[b.e] - L.GRAVEDAD[a.e]);
+
+  // ---- Margen de cada boca
+  const tile = r => {
+    const es = estVisible(r), b = r.boca;
+    let big, chico = false;
+    if (!r.ultima) big = "–";
+    else if (r.estado === "desborde") { big = "Tapa"; chico = true; }
+    else big = r.margenCm < 0 ? "−" + (-r.margenCm) : String(r.margenCm);
+    const rot = es === "sindato" ? (r.ultima ? "Dato viejo" : "Sin dato") : L.ROTULO[es];
+    const pie = r.ultima && r.viejo ? esc(fEdad(r.edadMin)) : r.tend ? ICO[r.tend] + (r.tend === "estable" ? "estable" : r.tend) : r.ultima ? fHora(r.ultima.t) : "";
+    return '<button type="button" class="mgt e-' + es + '" data-br="' + b.br + '" aria-label="BR ' + b.br + ": " + esc(rot) + ", " + esc(margenTxt(r)) + '. Ver detalle">' +
+      '<span class="br">BR ' + b.br + '</span><span class="cm num' + (chico ? " chico" : "") + '">' + big + '</span><span class="u">' + (chico ? "desborda" : "cm") + "</span>" +
+      '<span class="es">' + ICO[es] + esc(rot) + '</span><span class="tn">' + pie + "</span></button>";
+  };
+
   const el = $("#titular");
-  el.className = "titular e-" + e;
-  el.innerHTML = '<div class="tit"><div class="tit-ico">' + ICO[e] + "</div><div><h2>" + esc(h) + "</h2><p>" + esc(p) + "</p></div></div>" +
-    '<ul class="planes"><li><span class="pl-n"><b>Plan A</b> · al predio Oltra por el Ramo 12</span><span>' + may(txA) + '</span></li><li><span class="pl-n"><b>Plan B</b> · motobomba al Canal Pescara</span><span>' + may(txB) + "</span></li></ul>" + pie + av;
+  el.innerHTML =
+    (ahora ? "" : '<p class="aviso repaso">Repaso del registro: ' + fFecha(t) + " a las " + fHora(t) + ". No es la situación de hoy.</p>") +
+    '<div class="sit e-' + e + '"><div class="sit-cab"><div class="sit-ico">' + ICO[e] + "</div><div>" +
+    '<p class="sit-rot">' + (ahora ? "Situación general · ahora" : "Situación general · " + fDia(t) + " " + fHora(t)) + "</p>" +
+    '<h2 class="sit-est">' + esc(e === "sindato" ? "Sin dato reciente" : L.ROTULO[e]) + '</h2><p class="sit-txt">' + esc(txt) + "</p></div></div>" +
+    (hechos.length ? '<div class="hechos">' + hechos.map(h => '<span class="hecho' + (h.mal ? " mal" : "") + '">' + h.ico + esc(h.txt) + "</span>").join("") + "</div>" : "") + "</div>" +
+    '<div class="pl2">' + planes + "</div>" +
+    '<p class="rot" style="margin:2px 0 -4px">Margen al nivel crítico · tocá una boca para ver su detalle</p>' +
+    '<div class="mg">' + R.map(tile).join("") + "</div>" +
+    '<div class="pend"><h3>' + (ahora ? "Qué hay que hacer" : "Lo que estaba pendiente") + "</h3>" +
+    (pend.length ? "<ol>" + pend.map(p => '<li class="e-' + p.e + '">' + ICO[p.e] + "<span>" + esc(p.txt) + "</span></li>").join("") + "</ol>"
+      : '<p class="nada e-normal">' + ICO.ok + "<span>Nada pendiente.</span></p>") + "</div>";
 }
 
 /* ============================ MOMENTOS ============================ */
@@ -940,6 +1089,7 @@ function seleccionar(br, irAFicha) {
 }
 $("#momentos").addEventListener("click", ev => { const c = ev.target.closest(".chip"); if (!c) return; const m = c.dataset.m; est.momento = m === "fin" || m === "ahora" ? m : +m; renderVer(); });
 $("#pozos").addEventListener("click", ev => { const p = ev.target.closest(".pozo"); if (p) seleccionar(+p.dataset.br, false); });
+$("#titular").addEventListener("click", ev => { const m = ev.target.closest(".mgt"); if (m) seleccionar(+m.dataset.br, true); });
 $("#ficha").addEventListener("click", ev => { const c = ev.target.closest("#rangos .chip"); if (!c) return; est.rango = c.dataset.r === "todo" ? "todo" : +c.dataset.r; renderFicha(resumenes(T()), T()); });
 
 /* ============================ VISTA CARGAR ============================ */
@@ -947,7 +1097,7 @@ const TIPOS = [
   ["a_inicio", "Plan A: empieza la derivación", "A"], ["a_fin", "Plan A: termina la derivación", "A"],
   ["b_pedido", "Plan B: se pide autorización", "B"], ["b_autorizado", "Plan B: autorizado", "B"], ["b_rechazado", "Plan B: rechazado", "B0"],
   ["b_encendido", "Plan B: se enciende la motobomba", "B"], ["b_caudal", "Plan B: cambia el caudal", "B"], ["b_apagado", "Plan B: se apaga la motobomba", "B0"],
-  ["desborde", "Desborde en la vía pública", ""], ["aviso", "Otra novedad", ""],
+  ["desborde", "Desborde en la vía pública", ""], ["aviso", "Aviso", ""],
 ];
 function previa(br, t) { const s = L.serie(mediciones(), br, t); return s[s.length - 1] || null; }
 function renderFilas() {
@@ -1054,7 +1204,7 @@ function mostrarListo(titulo, cuerpo, txt, alVisor) {
   const c = $("#c-listo");
   c.innerHTML = '<div class="ok">' + ICO.ok + esc(titulo) + "</div>" + cuerpo + '<p class="rot" style="margin-top:14px">Mensaje para el grupo</p>' + botonesMensaje(txt) +
     '<div class="fila-btn" style="margin-top:8px"><button type="button" class="btn" data-otra>Cargar otra</button><button type="button" class="btn" data-visor>Ver en el visor</button></div>';
-  c.hidden = false; $("#c-ronda").hidden = true; $("#c-nov").hidden = true;
+  c.hidden = false; $("#c-ronda").hidden = true; $("#c-nov").hidden = true; $("#c-pegar").hidden = true;
   c._alVisor = alVisor; renderMias(); c.scrollIntoView({ block: "start" });
 }
 $("#c-listo").addEventListener("click", ev => {
@@ -1069,8 +1219,8 @@ $("#c-listo").addEventListener("click", ev => {
 });
 let fotosParaCompartir = [];
 function volverACargar() {
-  $("#c-listo").hidden = true; $("#c-ronda").hidden = false; $("#c-nov").hidden = false;
-  $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now()); renderFilas(); renderMias();
+  $("#c-listo").hidden = true; $("#c-ronda").hidden = false; $("#c-nov").hidden = false; $("#c-pegar").hidden = false;
+  $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = ""; renderFilas(); renderMias(); renderAcciones();
 }
 
 $("#f-ronda").addEventListener("submit", ev => {
@@ -1158,39 +1308,174 @@ async function enviarYMostrar(id, que, t, cuerpo, txt, alVisor, extra) {
   if (!queda) refrescar();
 }
 
-function camposNovedad() {
-  const tp = TIPOS.find(x => x[0] === $("#n-tipo").value) || TIPOS[0];
-  $("#l-caudal").hidden = tp[2] !== "B"; $("#l-rpm").hidden = tp[2] !== "B"; $("#l-vol").hidden = tp[2] !== "A";
+/* ---------- Novedades de un toque ---------- */
+// Se muestran las maniobras que corresponden según cómo están los planes; «Ver todas» abre el resto.
+// Primer toque: elige. Segundo toque en el mismo botón: guarda (evita cargas por un roce en el bolsillo).
+const ACC = [
+  ["a_inicio", "Empieza el Plan A", "Derivación al predio Oltra", P => P.A.estado !== "activo"],
+  ["a_fin", "Termina el Plan A", "Se corta la derivación", P => P.A.estado === "activo"],
+  ["b_pedido", "Se pide el Plan B", "Autorización al Subdelegado", P => !["pedido", "autorizado", "activo"].includes(P.B.estado)],
+  ["b_autorizado", "Plan B autorizado", "Llegó la autorización", P => P.B.estado === "pedido"],
+  ["b_rechazado", "Plan B rechazado", "No se autorizó", P => P.B.estado === "pedido"],
+  ["b_encendido", "Motobomba encendida", "Empieza el bombeo", P => P.B.estado === "autorizado"],
+  ["b_caudal", "Cambia el caudal", "Poné el caudal nuevo abajo", P => P.B.estado === "activo"],
+  ["b_apagado", "Motobomba apagada", "Termina el bombeo", P => P.B.estado === "activo"],
+  ["desborde", "Desborde en la calle", "Agua saliendo por una tapa", () => true],
+  ["aviso", "Otra novedad", "Escribí qué pasó abajo", () => true],
+];
+let nSel = null, nTodas = false;
+function planesAhora() { const t = Date.now(); return L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t); }
+function renderAcciones() {
+  const P = planesAhora();
+  $("#n-acc").innerHTML = ACC.filter(a => nTodas || a[3](P) || a[0] === nSel).map(a => {
+    const on = a[0] === nSel;
+    return '<button type="button" data-n="' + a[0] + '" class="' + (on ? "arm" : "") + '" aria-pressed="' + on + '"><span>' + esc(a[1]) + "</span><small>" + esc(on ? "Tocá de nuevo para guardar" : a[2]) + "</small></button>";
+  }).join("");
+  $("#n-todas").textContent = nTodas ? "Mostrar sólo las que corresponden" : "Ver todas las opciones";
+  const conCaudal = ["b_pedido", "b_autorizado", "b_encendido", "b_caudal"].includes(nSel);
+  $("#l-caudal").hidden = !conCaudal; $("#l-rpm").hidden = !conCaudal;
 }
-$("#n-tipo").addEventListener("change", camposNovedad);
-$("#f-nov").addEventListener("submit", ev => {
-  ev.preventDefault();
+$("#n-acc").addEventListener("click", ev => {
+  const bt = ev.target.closest("[data-n]"); if (!bt) return;
+  const k = bt.dataset.n; $("#n-error").hidden = true;
+  if (nSel !== k) {
+    nSel = k;
+    if (k === "aviso" || k === "desborde" || k === "b_caudal") $("#n-mas").open = true;
+    renderAcciones();
+    if (k === "aviso") $("#n-txt").focus(); else if (k === "b_caudal") $("#n-caudal").focus();
+    return;
+  }
+  guardarNovedad(k);
+});
+$("#n-todas").addEventListener("click", () => { nTodas = !nTodas; renderAcciones(); });
+
+function guardarNovedad(k) {
   const errEl = $("#n-error"); errEl.hidden = true;
+  const falla = (txt, foco) => { errEl.textContent = txt; errEl.hidden = false; if (foco) foco.focus(); };
   const nombre = $("#r-nombre").value.trim() || (REAL ? nombreSesion() : propias.nombre);
-  if (!nombre) { errEl.textContent = "Falta tu nombre (arriba, en la ronda)."; errEl.hidden = false; $("#r-nombre").focus(); return; }
-  const tp = TIPOS.find(x => x[0] === $("#n-tipo").value), t = deInput($("#n-hora").value) ?? Date.now();
+  if (!nombre) return falla("Falta tu nombre (arriba, en la ronda).", $("#r-nombre"));
+  const tp = TIPOS.find(x => x[0] === k), t = deInput($("#n-hora").value) ?? Date.now();
   const num = (id, lab) => { const el = $(id); if (el.closest("label").hidden) return null; const v = L.parseNumero(el.value); if (v != null && (!isFinite(v) || v < 0)) throw new Error(lab + ": no es un número válido."); return v; };
-  let caudal, rpm, vol;
-  try { caudal = num("#n-caudal", "Caudal"); rpm = num("#n-rpm", "Vueltas del motor"); vol = num("#n-vol", "Volumen"); } catch (e) { errEl.textContent = e.message; errEl.hidden = false; return; }
+  let caudal, rpm;
+  try { caudal = num("#n-caudal", "Caudal"); rpm = num("#n-rpm", "Vueltas del motor"); } catch (e) { return falla(e.message); }
   const det = $("#n-txt").value.trim(), txtNov = tp[1] + "." + (det ? " " + det : "");
-  if (t > Date.now() + 10 * 60000) { errEl.textContent = "La hora está en el futuro."; errEl.hidden = false; return; }
+  if (k === "aviso" && !det) { $("#n-mas").open = true; return falla("Escribí qué pasó en «Detalle».", $("#n-txt")); }
+  if (k === "b_caudal" && caudal == null) { $("#n-mas").open = true; return falla("Poné el caudal nuevo.", $("#n-caudal")); }
+  if (t > Date.now() + 10 * 60000) return falla("La hora está en el futuro.", $("#n-hora"));
   if (!REAL) {
     propias.nombre = nombre;
     const n = { id: "pn" + Date.now(), t, tipo: tp[0], txt: txtNov, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false };
-    if (caudal != null) n.caudal = caudal; if (rpm != null) n.rpm = rpm; if (vol != null) n.vol = vol;
+    if (caudal != null) n.caudal = caudal; if (rpm != null) n.rpm = rpm;
     propias.nov.push(n); guardar();
   }
   const p = partes(t), extra = [];
   if (caudal != null) extra.push("Caudal " + fNum(caudal) + " l/s" + (rpm != null ? " a " + fNum(rpm) + " rpm" : "")); else if (rpm != null) extra.push(fNum(rpm) + " rpm");
-  if (vol != null) extra.push("Volumen acumulado " + fNum(vol) + " m³");
   const msg = dos(p.dia) + "/" + dos(p.mes) + "/" + p.anio + "\n" + dos(p.hora) + ":" + dos(p.min) + "h\n\n" + tp[1] + "." + (extra.length ? "\n" + extra.join(". ") + "." : "") + (det ? "\n" + det : "");
-  $("#f-nov").reset(); camposNovedad();
+  nSel = null; $("#n-hora").value = ""; $("#n-caudal").value = ""; $("#n-rpm").value = ""; $("#n-txt").value = ""; $("#n-mas").open = false; renderAcciones();
   const alVisor = Math.abs(Date.now() - t) < 10 * 60000 ? "ahora" : "fin";
   if (!REAL) { mostrarListo("Novedad guardada · " + fHora(t), "", msg, alVisor); return; }
   con.ponerNombre(nombre);
-  const id = con.encolar({ tipo: "novedad", texto: txtNov, args: { p_por: nombre, p_n: { cliente_id: Conexion.uuid(), tipo: tp[0], t: new Date(t).toISOString(), caudal, rpm, vol, txt: det || null } } });
+  let id;
+  try { id = con.encolar({ tipo: "novedad", texto: txtNov, args: { p_por: nombre, p_n: { cliente_id: Conexion.uuid(), tipo: tp[0], t: new Date(t).toISOString(), caudal, rpm, vol: null, txt: det || null } } }); }
+  catch (e) { return falla(e.message + " Mandala por WhatsApp."); }
   enviarYMostrar(id, "Novedad", t, "", msg, alVisor);
-});
+}
+
+/* ---------- Pasar mensajes del grupo de WhatsApp ---------- */
+let pegado = [], pegadoProblemas = [];
+const mismoMin = (a, b) => Math.floor(a / 60000) === Math.floor(b / 60000);
+function leerPegado() {
+  const r = L.leerMensajes($("#p-txt").value), ahora = Date.now(), out = [];
+  r.rondas.forEach(x => {
+    const t = L.mendozaMs(x.p), notas = [], items = [];
+    x.items.forEach(it => {
+      const b = MON.find(y => y.br === it.br);
+      if (!b) { notas.push("BR " + it.br + " no se carga en la app: se saltea."); return; }
+      const err = L.validar(it.d, b, null, t, null).find(a => a.nivel === "error");
+      if (err) { notas.push("BR " + it.br + ": " + err.txt); return; }
+      if (mediciones().some(m => !m.anulada && m.br === it.br && mismoMin(m.t, t))) { notas.push("BR " + it.br + " ya está cargada a esa hora."); return; }
+      items.push(it);
+    });
+    let no = null;
+    if (!items.length) no = x.items.every(it => mediciones().some(m => !m.anulada && m.br === it.br && mismoMin(m.t, t))) ? "Ya está cargada." : "No queda nada para cargar.";
+    out.push({ tipo: "ronda", t, autor: x.autor, items, todos: x.items, notas: no === "Ya está cargada." ? [] : notas, no });
+  });
+  r.avisos.forEach(x => {
+    const t = L.mendozaMs(x.p), pre = (x.autor ? x.autor + " (grupo de WhatsApp)" : "Grupo de WhatsApp");
+    // La base guarda hasta 500 letras por novedad: un texto largo se parte en oraciones, sin perder nada.
+    const trozos = [];
+    x.txt.split(/(?<=[.!?])\s+/).forEach(o => {
+      const u = trozos.length - 1;
+      if (u >= 0 && trozos[u].length + 1 + o.length <= 440) trozos[u] += " " + o;
+      else for (let i = 0; i < o.length; i += 440) trozos.push(o.slice(i, i + 440));
+    });
+    trozos.forEach((tz, i) => {
+      const txt = pre + (trozos.length > 1 ? " (" + (i + 1) + "/" + trozos.length + ")" : "") + ": " + tz;
+      const ya = novedades().some(n => !n.anulada && n.tipo === "aviso" && mismoMin(n.t, t) && String(n.txt).includes(tz.slice(0, 40)));
+      out.push({ tipo: "aviso", t, autor: x.autor, txt, notas: [], no: ya ? "Ya está cargado." : null });
+    });
+  });
+  out.forEach(x => {
+    if (x.t > ahora + 10 * 60000) x.no = "La hora está en el futuro.";
+    else if (REAL && x.t < ahora - 7 * 86400000 + 3600000) x.no = "Tiene más de 7 días: cargalo con DIRCAS.";
+    x.sel = !x.no;
+  });
+  pegado = out.sort((a, b) => a.t - b.t || (a.tipo === "aviso") - (b.tipo === "aviso"));
+  pegadoProblemas = r.problemas;
+  renderPegado();
+}
+function renderPegado() {
+  const el = $("#p-res");
+  if (!pegado.length) { el.innerHTML = '<p class="error-form">' + esc(pegadoProblemas.join(" ") || "No encontré mediciones ni avisos. Copiá el mensaje completo, con la fecha y la hora.") + "</p>"; return; }
+  const n = pegado.filter(x => x.sel), nr = n.filter(x => x.tipo === "ronda").length, na = n.length - nr;
+  el.innerHTML = '<ul class="lista">' + pegado.map((x, i) => {
+    const cuerpo = x.tipo === "ronda" ? (x.items.length ? x.items : x.todos).map(it => "BR " + it.br + ": " + (it.des ? "desborda" : L.fmtM(it.d))).join(" · ") : (x.txt.length > 170 ? x.txt.slice(0, 167) + "…" : x.txt);
+    const notas = x.notas.concat(x.no ? [x.no] : []);
+    return '<li class="' + (x.no ? "no" : "") + '"><label class="chk pgl"><input type="checkbox" data-pg="' + i + '"' + (x.sel ? " checked" : "") + (x.no ? " disabled" : "") + "><span><b>" + (x.tipo === "ronda" ? "Ronda " : "Aviso ") + esc(fDiaHora(x.t)) + "</b>" +
+      (x.autor && x.tipo === "ronda" ? " · " + esc(x.autor) : "") + "<br>" + esc(cuerpo) + (notas.length ? '<br><small class="lejos-t">' + esc(notas.join(" ")) + "</small>" : "") + "</span></label></li>";
+  }).join("") + "</ul>" +
+    (pegadoProblemas.length ? '<p class="error-form">' + esc(pegadoProblemas.join(" ")) + "</p>" : "") +
+    '<p class="error-form" id="p-error" hidden></p><div class="fila-btn" style="margin-top:10px"><button type="button" class="btn pri" id="p-cargar"' + (n.length ? "" : " disabled") + ">" +
+    (n.length ? "Cargar " + [nr ? nr + (nr === 1 ? " ronda" : " rondas") : "", na ? na + (na === 1 ? " aviso" : " avisos") : ""].filter(Boolean).join(" y ") : "Nada para cargar") + "</button></div>";
+}
+async function cargarPegado() {
+  const err = $("#p-error"), b = $("#p-cargar");
+  const nombre = $("#r-nombre").value.trim() || (REAL ? nombreSesion() : propias.nombre);
+  if (!nombre) { err.textContent = "Falta tu nombre (arriba, en la ronda)."; err.hidden = false; $("#r-nombre").focus(); return; }
+  const sel = pegado.filter(x => x.sel && !x.no);
+  const obs = x => x.autor ? "Del grupo de WhatsApp (" + x.autor + ")" : "Del grupo de WhatsApp";
+  const listo = (html) => { $("#p-res").innerHTML = html; $("#p-txt").value = ""; pegado = []; };
+  if (!REAL) {
+    propias.nombre = nombre;
+    sel.forEach(x => {
+      if (x.tipo === "ronda") x.items.forEach(it => propias.med.push({ id: "p" + x.t + "-" + it.br + "-" + Date.now(), t: x.t, br: it.br, d: it.d, des: it.des, obs: obs(x), por: nombre + " (prueba en este celular)", origen: "propia", anulada: false }));
+      else propias.nov.push({ id: "pn" + x.t + "-" + Date.now(), t: x.t, tipo: "aviso", txt: "Aviso. " + x.txt, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false });
+    });
+    guardar(); renderMias();
+    listo('<p class="corte">Listo: ' + sel.length + " cargas guardadas en este celular (maqueta).</p>");
+    return;
+  }
+  con.ponerNombre(nombre);
+  const ids = [];
+  try {
+    sel.forEach(x => {
+      if (x.tipo === "ronda") ids.push(con.encolar({ tipo: "ronda", args: { p_por: nombre, p_medido_en: new Date(x.t).toISOString(), p_items: x.items.map(it => ({ cliente_id: Conexion.uuid(), br: it.br, d: it.d, des: it.des, obs: obs(x) })), p_gps: null } }));
+      else ids.push(con.encolar({ tipo: "novedad", texto: "Aviso. " + x.txt, args: { p_por: nombre, p_n: { cliente_id: Conexion.uuid(), tipo: "aviso", t: new Date(x.t).toISOString(), caudal: null, rpm: null, vol: null, txt: x.txt } } }));
+    });
+  } catch (e) { err.textContent = e.message; err.hidden = false; return; }
+  b.disabled = true; b.textContent = "Enviando…";
+  const r = await con.enviar();
+  const quedan = con.cola().filter(x => ids.includes(x.idCola)), rech = quedan.filter(x => x.estado === "rechazado"), pend = quedan.length - rech.length, ok = ids.length - quedan.length;
+  const partes_ = [];
+  if (ok) partes_.push(ok + (ok === 1 ? " carga ya está en la base." : " cargas ya están en la base."));
+  if (pend) partes_.push(pend + (pend === 1 ? " queda" : " quedan") + " en el celular y se " + (pend === 1 ? "envía" : "envían") + " sola" + (pend === 1 ? "" : "s") + " cuando vuelva la señal.");
+  rech.forEach(x => partes_.push("Rechazada: " + x.error));
+  listo('<p class="' + (rech.length ? "error-form" : "corte") + '">' + esc(partes_.join(" ")) + "</p>");
+  estadoConexion(r); renderMias(); await refrescar(); renderMias();
+}
+$("#p-leer").addEventListener("click", leerPegado);
+$("#p-res").addEventListener("change", ev => { const c = ev.target.closest("[data-pg]"); if (!c) return; pegado[+c.dataset.pg].sel = c.checked; renderPegado(); });
+$("#p-res").addEventListener("click", ev => { if (ev.target.closest("#p-cargar")) cargarPegado(); });
 
 function renderMias() {
   if (REAL) return renderMiasReal();
@@ -1262,9 +1547,8 @@ $("#borrar-pruebas").addEventListener("click", ev => {
 });
 
 function iniciarCargar() {
-  $("#n-tipo").innerHTML = TIPOS.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + "</option>").join("");
-  $("#r-nombre").value = (REAL ? nombreSesion() : propias.nombre) || ""; $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now());
-  camposNovedad(); renderFilas(); renderMias();
+  $("#r-nombre").value = (REAL ? nombreSesion() : propias.nombre) || ""; $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = "";
+  renderAcciones(); renderFilas(); renderMias();
 }
 
 /* ============================ NAVEGACIÓN ============================ */
@@ -1272,7 +1556,7 @@ function irA(v) {
   est.vista = v;
   $("#v-ver").hidden = v !== "ver"; $("#v-cargar").hidden = v !== "cargar";
   $("#b-ver").setAttribute("aria-pressed", String(v === "ver")); $("#b-cargar").setAttribute("aria-pressed", String(v === "cargar"));
-  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); if (REAL && !gpsVigente()) pedirUbicacion(); }
+  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); renderAcciones(); if (REAL && !gpsVigente()) pedirUbicacion(); }
   window.scrollTo(0, 0);
 }
 $("#b-ver").addEventListener("click", () => irA("ver"));
@@ -1288,7 +1572,7 @@ function mostrarPantalla(cual) {
   $(".barra").style.display = cual === "app" ? "" : "none";
 }
 function pedirClave(msg) {
-  mostrarPantalla("entrada");
+  mostrarPantalla("entrada"); mostrarCuenta();
   const e = $("#e-error"); e.textContent = msg || ""; e.hidden = !msg;
   $("#e-nombre").value = nombreSesion();
   $("#modo").textContent = "Sin entrar";
@@ -1304,7 +1588,7 @@ function estadoConexion(r) {
   const el = $("#modo"); el.textContent = t; el.classList.toggle("off", !!errorBase || !enLinea || pend > 0);
 }
 function arrancarApp() {
-  if (iniciado) { if (est.vista === "ver") renderVer(); else { actualizarAntes(); renderMias(); } return; }
+  if (iniciado) { if (est.vista === "ver") renderVer(); else { actualizarAntes(); renderMias(); renderAcciones(); } return; }
   iniciado = true;
   mostrarPantalla("app"); iniciarCargar(); mapaInteraccion(); irA("ver");
 }
@@ -1330,7 +1614,7 @@ async function refrescar() {
 }
 function entrarConSesion() {
   const s = con.sesion();
-  $("#b-cargar").hidden = s.tipo === "visor";
+  $("#b-cargar").hidden = s.tipo === "visor"; mostrarCuenta();
   const cp = con.copia();
   if (cp.datos && cp.capas) { aplicarServidor(cp); enLinea = false; arrancarApp(); estadoConexion(); }
   else { mostrarPantalla("cargando"); $("#cargando").textContent = "Cargando los datos…"; }
@@ -1348,11 +1632,25 @@ $("#f-entrada").addEventListener("submit", async ev => {
     err.hidden = false;
   } finally { b.disabled = false; b.textContent = "Entrar"; }
 });
-$("#salir").addEventListener("click", ev => {
-  const b = ev.currentTarget, pend = con.cola().filter(x => x.estado === "pendiente").length;
-  if (!b.dataset.paso) { b.dataset.paso = "1"; b.textContent = pend ? "Hay " + pend + " cargas sin enviar: se mandan cuando alguien vuelva a entrar en este celular. Tocá de nuevo para salir" : "Tocá de nuevo para salir"; b.classList.add("pel"); return; }
+// Cambiar de clave o de persona: arriba, en el encabezado, y al pie de «Ver». Lo que esté sin enviar no se pierde.
+const TIPO_CLAVE = { carga: "carga y consulta", visor: "sólo consulta", admin: "administración" };
+function mostrarCuenta() {
+  const s = REAL && con.sesion();
+  $("#cuenta").hidden = !s;
+  if (s) $("#cuenta-txt").textContent = "Clave «" + (s.etiqueta || "sin nombre") + "» · " + (TIPO_CLAVE[s.tipo] || s.tipo) + (s.nombre ? " · " + s.nombre : "");
+}
+function pedirSalir(b, txt0) {
+  const pend = con.cola().filter(x => x.estado === "pendiente").length;
+  if (!b.dataset.paso) {
+    b.dataset.paso = "1"; b.classList.add("pel");
+    b.textContent = pend ? "Hay " + pend + (pend === 1 ? " carga sin enviar" : " cargas sin enviar") + ": se mandan cuando entre una clave de carga. Tocá de nuevo para cambiar" : "Tocá de nuevo para cambiar de clave";
+    setTimeout(() => { delete b.dataset.paso; b.classList.remove("pel"); b.textContent = txt0; }, 8000);
+    return;
+  }
   con.salir(); location.reload();
-});
+}
+$("#salir").addEventListener("click", ev => pedirSalir(ev.currentTarget, "Salir (cambiar de clave o de persona)"));
+$("#cambiar-clave").addEventListener("click", ev => pedirSalir(ev.currentTarget, "Cambiar clave"));
 
 if (!REAL) {
   iniciarCargar(); mapaInteraccion(); renderVer();

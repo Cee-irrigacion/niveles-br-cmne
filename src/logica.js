@@ -226,7 +226,81 @@
     return out.sort((a, b) => b.mm - a.mm || a.est.localeCompare(b.est));
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, validar, mensajeRonda };
+  /* Fecha y hora de Mendoza → milisegundos. Argentina está en UTC−3 todo el año (sin horario de verano). */
+  function mendozaMs(p) {
+    return Date.UTC(p.anio, p.mes - 1, p.dia, p.hora, p.min) + 3 * 3600000;
+  }
+
+  /* Lee mensajes del grupo de WhatsApp pegados tal como vienen, uno o varios juntos.
+     Reconoce el formato que usa AySAM:
+         Fecha 15/01/2027
+         20:20h
+         * BR08 Nivel líquido 1,45m.
+     con o sin el encabezado que agrega WhatsApp al copiar
+     («[20:32, 15/1/2027] Nombre: …» o «15/1/27, 20:32 - Nombre: …»).
+     Devuelve { rondas: [{p, items: [{br, d, des}], autor}], avisos: [{p, txt, autor}], problemas: [texto] }
+     con p = {dia, mes, anio, hora, min} en hora de Mendoza. Los textos sin mediciones quedan como avisos. */
+  function leerMensajes(texto) {
+    const anio = (s) => (s.length === 2 ? 2000 + Number(s) : Number(s));
+    const bloques = [];
+    let b = null;
+    const nuevo = (base) => { b = Object.assign({ fecha: null, hora: null, msg: null, autor: null, items: [], texto: [] }, base || {}); bloques.push(b); };
+    String(texto || "").replace(/\r/g, "").split("\n").forEach((cruda) => {
+      let l = cruda.replace(/[‎‏‪-‮]/g, "").trim();
+      if (!l) return;
+      let m;
+      // Encabezado de WhatsApp: empieza otro mensaje.
+      if ((m = l.match(/^\[(\d{1,2}):(\d{2})(?::\d{2})?,\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})\]\s*([^:]{1,60}):\s*(.*)$/))) {
+        nuevo({ msg: { dia: +m[3], mes: +m[4], anio: anio(m[5]), hora: +m[1], min: +m[2] }, autor: m[6].trim() });
+        l = m[7].trim();
+      } else if ((m = l.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4}),?\s+(\d{1,2}):(\d{2})\s*[-–]\s*([^:]{1,60}):\s*(.*)$/))) {
+        nuevo({ msg: { dia: +m[1], mes: +m[2], anio: anio(m[3]), hora: +m[4], min: +m[5] }, autor: m[6].trim() });
+        l = m[7].trim();
+      }
+      if (!l) return;
+      if ((m = l.match(/^fecha\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/i))) {
+        // «Fecha» abre un mensaje nuevo, salvo que sea la primera línea del que abrió el encabezado.
+        if (!b || b.fecha || b.hora || b.items.length || b.texto.length) nuevo();
+        b.fecha = { dia: +m[1], mes: +m[2], anio: anio(m[3]) };
+        return;
+      }
+      if ((m = l.match(/^(?:hora\s*:?\s*)?(\d{1,2})[:.](\d{2})\s*(?:h|hs|hrs|horas)?\.?$/i))) {
+        if (!b) nuevo();
+        else if (b.hora && b.items.length) nuevo({ fecha: b.fecha, msg: b.msg, autor: b.autor });
+        b.hora = { hora: +m[1], min: +m[2] };
+        return;
+      }
+      if ((m = l.match(/\bBR\s*0*(\d{1,3})\b(.*)$/i))) {
+        const resto = m[2], num = resto.match(/(\d+(?:[.,]\d+)?)/), des = /desbord/i.test(resto);
+        if (num || des) {
+          if (!b) nuevo();
+          const it = { br: +m[1], d: num ? Number(num[1].replace(",", ".")) : 0, des };
+          b.items = b.items.filter((x) => x.br !== it.br).concat([it]);
+          return;
+        }
+      }
+      if (!b) nuevo();
+      b.texto.push(l.replace(/^[*•\-]\s*/, ""));
+    });
+    const rondas = [], avisos = [], problemas = [];
+    bloques.forEach((x) => {
+      const f = x.fecha || x.msg, h = x.hora || x.msg;
+      const p = f && h ? { dia: f.dia, mes: f.mes, anio: f.anio, hora: h.hora, min: h.min } : null;
+      const valida = p && p.mes >= 1 && p.mes <= 12 && p.dia >= 1 && p.dia <= 31 && p.hora <= 23 && p.min <= 59;
+      if (x.items.length) {
+        if (valida) rondas.push({ p, items: x.items.sort((a, c) => a.br - c.br), autor: x.autor });
+        else problemas.push("Mediciones sin fecha u hora: " + x.items.map((it) => "BR " + it.br).join(", ") + ".");
+      }
+      if (x.texto.length) {
+        const txt = x.texto.join(" ");
+        if (valida) avisos.push({ p, txt, autor: x.autor });
+        else problemas.push("Texto sin fecha ni hora: «" + (txt.length > 60 ? txt.slice(0, 57) + "…" : txt) + "».");
+      }
+    });
+    return { rondas, avisos, problemas };
+  }
+
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, validar, mensajeRonda, mendozaMs, leerMensajes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -154,6 +154,7 @@ test("fotos y ubicaciones: llegan con los datos, y si la base no las tiene la ap
   r = await c.actualizar();
   assert.equal(r.datos.extras.fotos[0].id, 5);
   assert.equal(r.datos.lluvia.fuente, "AEMSA");
+  assert.equal(r.datos.lluviaAhora.fuente, "AEMSA");
 });
 
 test("si el celular no tiene lugar, encolar avisa y no se pierde en silencio", async () => {
