@@ -23,6 +23,10 @@ export const PUNTOS = [
   { punto: "Luján y Chacras", lat: -33.02, lon: -68.87 },
 ];
 const HORAS = 48;
+// Pronóstico por conjuntos (modelo lluvia → bocas, base/06_modelo.sql): los puntos de las zonas de la cuenca
+// de la colectora (CONFIG.ZONA_PUNTO en src/logica.js) y los modelos con miembros que cubren Mendoza.
+export const PUNTOS_CONJUNTO = ["Guaymallén", "Godoy Cruz y Maipú", "Luján y Chacras"];
+const MODELOS_CONJUNTO = ["ecmwf_ifs025", "ncep_gefs025", "icon_seamless", "gem_global"];
 
 // Respuesta de Open-Meteo (una por punto, con timeformat=unixtime) → lo que espera la base.
 // Arranca en la hora actual: las horas ya pasadas no se guardan.
@@ -40,6 +44,29 @@ export function armarPuntos(respuestas, ahoraMs) {
       mm: h.precipitation.slice(i0, fin).map((x) => (x == null ? 0 : Math.round(x * 10) / 10)),
       prob: (h.precipitation_probability || []).slice(i0, fin).map((x) => (x == null ? null : Math.round(x))),
     };
+  });
+}
+
+// Respuesta del ensemble de Open-Meteo (una por punto) → [{punto, inicio, modelos: {nombre: [[mm por hora] por miembro]}}].
+// Las claves vienen como precipitation_<modelo> (miembro de control) y precipitation_memberNN_<modelo>.
+export function armarMiembros(respuestas, ahoraMs) {
+  const desde = Math.floor(ahoraMs / 3600000) * 3600;
+  const pts = PUNTOS.filter((p) => PUNTOS_CONJUNTO.includes(p.punto));
+  return pts.map((p, k) => {
+    const h = respuestas[k] && respuestas[k].hourly;
+    if (!h || !Array.isArray(h.time)) throw new Error("Open-Meteo no devolvió el conjunto de " + p.punto);
+    const i0 = h.time.findIndex((t) => t >= desde);
+    if (i0 < 0) throw new Error("El conjunto no trae horas futuras para " + p.punto);
+    const fin = Math.min(h.time.length, i0 + HORAS), modelos = {};
+    Object.keys(h).sort().forEach((clave) => {
+      const m = clave.match(/^precipitation(?:_member(\d+))?_(.+)$/);
+      if (!m || !Array.isArray(h[clave])) return;
+      const nombre = m[2].replace(/_(ensemble|eps)$/, "");
+      const v = h[clave].slice(i0, fin);
+      if (!v.some((x) => x != null)) return;               // miembro sin datos
+      (modelos[nombre] = modelos[nombre] || []).push(v.map((x) => (x == null ? 0 : Math.round(x * 10) / 10)));
+    });
+    return { punto: p.punto, inicio: h.time[i0], modelos };
   });
 }
 
@@ -72,6 +99,27 @@ async function principal() {
   if (g.status === 404 || /PGRST202|42883/.test(txt)) { console.log("::warning::La base todavía no tiene el pronóstico: falta correr base/05_pronostico.sql en Supabase."); return; }
   console.log("Base: HTTP " + g.status + " · " + txt.slice(0, 200));
   if (!g.ok) process.exitCode = 1;
+
+  // Pronóstico por conjuntos para el modelo lluvia → bocas. Si falla, no tumba lo anterior.
+  try {
+    const pts = PUNTOS.filter((p) => PUNTOS_CONJUNTO.includes(p.punto));
+    const qe = new URLSearchParams({
+      latitude: pts.map((p) => p.lat).join(","), longitude: pts.map((p) => p.lon).join(","),
+      hourly: "precipitation", timeformat: "unixtime", timezone: "GMT", forecast_days: "3", models: MODELOS_CONJUNTO.join(","),
+    });
+    const re = await fetch("https://ensemble-api.open-meteo.com/v1/ensemble?" + qe, { headers: { "User-Agent": "niveles-br-cmne" }, signal: AbortSignal.timeout(60000) });
+    if (!re.ok) throw new Error("Open-Meteo (conjuntos) respondió " + re.status);
+    let je = await re.json(); if (!Array.isArray(je)) je = [je];
+    const miembros = armarMiembros(je, Date.now());
+    miembros.forEach((p) => console.log(p.punto + ": " + Object.entries(p.modelos).map(([k, v]) => k + " " + v.length).join(", ")));
+    const gm = await fetch(base + "/rest/v1/rpc/app_cargar_miembros", {
+      method: "POST", headers: { apikey: publica, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_clave: clave, p_puntos: miembros }), signal: AbortSignal.timeout(60000),
+    });
+    const tm = await gm.text();
+    if (gm.status === 404 || /PGRST202|42883/.test(tm)) console.log("::warning::La base todavía no tiene el modelo lluvia → bocas: falta correr base/06_modelo.sql en Supabase.");
+    else { console.log("Conjuntos: HTTP " + gm.status + " · " + tm.slice(0, 200)); if (!gm.ok) process.exitCode = 1; }
+  } catch (e) { console.log("::warning::No se pudo guardar el pronóstico por conjuntos: " + e.message); }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

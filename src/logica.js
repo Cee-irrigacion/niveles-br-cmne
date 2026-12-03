@@ -25,9 +25,18 @@
     LLUVIA_FUERTE: { mm6: 15, mm24: 25 },   // «Lluvia fuerte»: 15 mm en 6 h o 25 mm en 24 h
     PRONOSTICO_H: 48,                       // horas hacia adelante que se miran
     PRONOSTICO_VIEJO_H: 6,                  // un pronóstico de hace más de 6 h no se usa para avisar
-    // SUPUESTO: horas que tarda en llegar a las bocas lo que llueve en un punto lejano (el resto llega en menos de 3 h).
-    // Luján entra por la cabecera después de ~24 km de colectores: ~8 h con el caudal de tiempo seco, menos en tormenta.
-    DEMORA_PUNTO_H: { "Luján y Chacras": [4, 9] },
+    // Horas desde que llueve en cada punto hasta que se nota en las bocas (la BR 8 queda 5 cm más arriba que un día
+    // sin lluvia). Sale del modelo hidráulico de toda la cuenca (modelo/resumen_demoras.py, 03/12/2026): lluvias de 15
+    // y 30 mm a la madrugada, la mañana, la siesta y la noche, con la colectora embancada o limpia, otra rugosidad,
+    // otra respuesta del suelo y otro largo de la red de Luján; percentil 10 a 90 de todas esas corridas.
+    // SIN CALIBRAR: cuánta lluvia entra a la cloaca y con qué ritmo es supuesto. El máximo llega después: si llueve de
+    // tarde o de noche, la colectora sigue cargada hasta la madrugada (ver MADRUGADA_H).
+    DEMORA_PUNTO_H: { "Guaymallén": [0.5, 1.5], "Godoy Cruz y Maipú": [2, 5], "Luján y Chacras": [3, 6] },
+    // De día la colectora embancada corre casi llena: lo que trae la lluvia no puede pasar y queda guardado aguas
+    // arriba hasta que baja el caudal de tiempo seco, entre las 2 y las 4 de la madrugada (modelo, 03/12/2026).
+    MADRUGADA_H: [2, 4],
+    // Modelo lluvia → bocas: de qué punto del pronóstico sale la lluvia de cada zona de la cuenca
+    ZONA_PUNTO: { GUA: "Guaymallén", MAI: "Godoy Cruz y Maipú", GCZ: "Godoy Cruz y Maipú", LUJ: "Luján y Chacras", LJM: "Luján y Chacras" },
   };
 
   /* "0,85" · "0.85" · " 0,85 m" → 0.85 · vacío → null · cualquier otra cosa → NaN */
@@ -241,7 +250,8 @@
      t0 = hora de mm[0] (ms) y una posición por hora. Sólo se miran las horas desde la actual
      hasta CONFIG.PRONOSTICO_H más adelante.
      Devuelve {nivel 0/1/2, mm1, mm6, mm24, t6 (primera hora con lluvia de las 6 h más lluviosas), tPico (hora más lluviosa),
-     punto (el de más lluvia), demora ([min, max] horas hasta las bocas, si es un punto lejano), prob (probabilidad máxima de esas 6 h), total, edadH, viejo,
+     punto (el de más lluvia), demora ([min, max] horas hasta que se nota en las bocas, si el punto está en la cuenca),
+     hastaMadrugada (true si llueve de tarde o de noche en la cuenca: la carga sigue hasta CONFIG.MADRUGADA_H), prob (probabilidad máxima de esas 6 h), total, edadH, viejo,
      horas: [{t, mm, prob}] con lo máximo de todos los puntos en cada hora} o null si no hay datos. */
   function pronostico(corrida, ahora) {
     if (!corrida || !corrida.puntos || !corrida.puntos.length) return null;
@@ -280,9 +290,127 @@
     const red = (x) => Math.round(x * 10) / 10;
     const edadH = (ahora - corrida.t) / H;
     return { nivel: peor.nivel, mm1: red(peor.mm1), mm6: red(peor.mm6), mm24: red(peor.mm24), t6: peor.t6, tPico: peor.tPico,
-      punto: peor.punto, demora: CONFIG.DEMORA_PUNTO_H[peor.punto] || null, prob: peor.prob, total: red(peor.total), edadH, viejo: edadH > CONFIG.PRONOSTICO_VIEJO_H,
+      punto: peor.punto, demora: CONFIG.DEMORA_PUNTO_H[peor.punto] || null,
+      // Hora de Mendoza (UTC−3) en que empieza a llover: de 12 a 24 h, la carga sigue hasta la madrugada.
+      hastaMadrugada: !!CONFIG.DEMORA_PUNTO_H[peor.punto] && (new Date(peor.t6).getUTCHours() + 21) % 24 >= 12, prob: peor.prob, total: red(peor.total), edadH, viejo: edadH > CONFIG.PRONOSTICO_VIEJO_H,
       horas: Object.keys(comb).map(Number).sort((a, b) => a - b).map((t) => ({ t, mm: red(comb[t].mm), prob: comb[t].prob })) };
   }
+  /* Qué les puede pasar a las bocas con la lluvia pronosticada (fase 1 del modelo lluvia → bocas).
+     modelo: { tabla, miembros: [{punto, t0, modelos: {nombre: [[mm por hora], ...]}}], corrida (ms) }
+       tabla (modelo/respuesta.py, sale del modelo hidráulico de toda la cuenca):
+         seco[br]: distancia tapa → agua en tiempo seco cada paso_min desde las 00 h de Mendoza;
+         resp[zona][hora de comienzo][mm][br]: cuánto sube el agua (m) cada paso_min después de llover «mm» en 1 h
+         sobre esa zona, empezando a esa hora.
+     ultimas: { br: {d, t} } última medición de cada boca (si tiene menos de VIEJO_H_NORMAL horas se usa como punto
+     de partida: la diferencia con la curva seca se mantiene; si no, se parte de la curva seca).
+     Cada miembro del pronóstico por conjuntos es una lluvia posible: se suman las respuestas de cada hora y zona
+     (superposición; con lluvias muy grandes sobreestima, porque en la realidad la red desborda antes) y se mira la
+     distancia mínima de las próximas 48 h. Cada modelo pesa lo mismo, repartido entre sus miembros.
+     Devuelve { bocas: {br: {pCrit, pAten, tCrit, dMin: [p10, p50, p90], sube: [p50, p90], desde, conMedicion, serie}},
+     modelos: [{nombre, miembros}], corrida, edadH, viejo } o null. */
+  function prediccionBocas(modelo, ultimas, bocas, ahora) {
+    if (!modelo || !modelo.tabla || !modelo.tabla.resp || !Array.isArray(modelo.miembros) || !modelo.miembros.length) return null;
+    const T = modelo.tabla, H = 3600000, paso = (T.paso_min || 15) * 60000, M3 = 3 * H, DIA = 86400000;
+    const porPunto = {}; modelo.miembros.forEach((p) => { porPunto[p.punto] = p; });
+    const zonas = Object.keys(T.resp).filter((z) => porPunto[CONFIG.ZONA_PUNTO[z]]);
+    if (!zonas.length) return null;
+    const desde = Math.ceil(ahora / paso) * paso, nPasos = Math.round(CONFIG.PRONOSTICO_H * H / paso);
+    const delDia = (t) => (((t - M3) % DIA) + DIA) % DIA;                 // ms desde las 00 h de Mendoza
+    const seco = (br, t) => { const s = T.seco[br]; return s ? s[Math.floor(delDia(t) / paso) % s.length] : null; };
+    const horas = (T.horas || []).map(Number);
+    const horaTabla = (t) => {                                              // hora de comienzo más parecida (circular)
+      const h = delDia(t) / H; let mejor = horas[0], dm = 99;
+      horas.forEach((x) => { const d = Math.min(Math.abs(h - x), 24 - Math.abs(h - x)); if (d < dm) { dm = d; mejor = x; } });
+      return String(mejor);
+    };
+    const laminas = (T.laminas || []).map(Number).sort((a, b) => a - b);
+    // respuesta a «mm» milímetros: interpola entre las láminas de la tabla (por debajo de la menor, proporcional)
+    function resp(z, hIni, mm, br) {
+      const tz = T.resp[z] && T.resp[z][hIni]; if (!tz) return null;
+      const get = (P) => tz[String(P)] && tz[String(P)][br];
+      let lo = laminas[0], hi = laminas[0];
+      for (const P of laminas) { if (P <= mm) lo = P; if (P >= mm) { hi = P; break; } hi = P; }
+      const a = get(lo), b = get(hi); if (!a || !b) return null;
+      if (mm <= lo) return a.map((v) => v * mm / lo);
+      if (mm >= hi) return b.map((v) => v * mm / hi);
+      const f = (mm - lo) / (hi - lo); return a.map((v, i) => v + (b[i] - v) * f);
+    }
+    // modelos con miembros en todos los puntos que hacen falta
+    const nombres = Object.keys(porPunto[CONFIG.ZONA_PUNTO[zonas[0]]].modelos || {}).filter((nm) =>
+      zonas.every((z) => { const p = porPunto[CONFIG.ZONA_PUNTO[z]]; return p.modelos && Array.isArray(p.modelos[nm]) && p.modelos[nm].length; }));
+    if (!nombres.length) return null;
+    const brs = (bocas || []).map((b) => String(b.br)).filter((br) => T.seco[br]);
+    const res = {}; const acum = {};
+    brs.forEach((br) => {
+      const u = ultimas && ultimas[br];
+      const con = !!(u && ahora - u.t <= CONFIG.VIEJO_H_NORMAL * H && seco(br, u.t) != null);
+      acum[br] = { off: con ? u.d - seco(br, u.t) : 0, con, mins: [], cruces: [], subes: [], series: [] };
+    });
+    nombres.forEach((nm) => {
+      const nMiem = Math.min(...zonas.map((z) => porPunto[CONFIG.ZONA_PUNTO[z]].modelos[nm].length));
+      for (let m = 0; m < nMiem; m++) {
+        const w = 1 / nombres.length / nMiem;
+        const sube = {}; brs.forEach((br) => { sube[br] = new Float64Array(nPasos); });
+        zonas.forEach((z) => {
+          const p = porPunto[CONFIG.ZONA_PUNTO[z]], ll = p.modelos[nm][m] || [];
+          ll.forEach((v, k) => {
+            const mm = Number(v) || 0, t0 = p.t0 + k * H;
+            if (mm < 0.2 || t0 + H <= desde - 30 * H || t0 >= desde + nPasos * paso) return;
+            const hIni = horaTabla(t0);
+            brs.forEach((br) => {
+              const r = resp(z, hIni, mm, br); if (!r) return;
+              // r[i] es lo que subió (i + 1) pasos después de que empezó a llover
+              for (let j = 0; j < nPasos; j++) {
+                const i = Math.round((desde + j * paso - t0) / paso) - 1;
+                if (i >= 0 && i < r.length) sube[br][j] += r[i];
+              }
+            });
+          });
+        });
+        brs.forEach((br) => {
+          const a = acum[br]; let dmin = Infinity, cruce = null, smax = 0;
+          const crit = bocas.find((b) => String(b.br) === br).crit;
+          const serie = new Float32Array(nPasos);
+          for (let j = 0; j < nPasos; j++) {
+            const t = desde + j * paso, d = seco(br, t) + a.off - sube[br][j];
+            serie[j] = d;
+            if (d < dmin) dmin = d;
+            if (sube[br][j] > smax) smax = sube[br][j];
+            if (cruce == null && crit != null && d <= crit) cruce = t;
+          }
+          a.mins.push([dmin, w]); a.subes.push([smax, w]); a.series.push([serie, w]);
+          if (cruce != null) a.cruces.push([cruce, w]);
+        });
+      }
+    });
+    const cuantil = (pares, q) => {
+      const s = pares.slice().sort((x, y) => x[0] - y[0]); const tot = s.reduce((x, y) => x + y[1], 0); let c = 0;
+      for (const [v, w] of s) { c += w; if (c >= q * tot) return v; }
+      return s.length ? s[s.length - 1][0] : null;
+    };
+    const red = (x) => (x == null ? null : Math.round(x * 100) / 100);
+    brs.forEach((br) => {
+      const a = acum[br], b = bocas.find((x) => String(x.br) === br);
+      const pCrit = a.cruces.reduce((x, y) => x + y[1], 0);
+      const pAten = a.mins.filter(([d]) => b.crit != null && d <= b.crit + CONFIG.ATENCION_M).reduce((x, y) => x + y[1], 0);
+      const serie = [];
+      for (let j = 0; j < nPasos; j += 2) {
+        const col = a.series.map(([s, w]) => [s[j], w]);
+        serie.push({ t: desde + j * paso, p10: red(cuantil(col, 0.1)), p50: red(cuantil(col, 0.5)), p90: red(cuantil(col, 0.9)) });
+      }
+      res[br] = {
+        pCrit: Math.round(pCrit * 100), pAten: Math.round(pAten * 100),
+        tCrit: a.cruces.length ? cuantil(a.cruces, 0.5) : null,
+        dMin: [red(cuantil(a.mins, 0.1)), red(cuantil(a.mins, 0.5)), red(cuantil(a.mins, 0.9))],
+        sube: [red(cuantil(a.subes, 0.5)), red(cuantil(a.subes, 0.9))],
+        desde: red(seco(br, desde) + a.off), conMedicion: a.con, serie,
+      };
+    });
+    const edadH = (ahora - modelo.corrida) / H;
+    return { bocas: res, modelos: nombres.map((nm) => ({ nombre: nm, miembros: Math.min(...zonas.map((z) => porPunto[CONFIG.ZONA_PUNTO[z]].modelos[nm].length)) })),
+      corrida: modelo.corrida, edadH, viejo: edadH > CONFIG.PRONOSTICO_VIEJO_H, version: T.version, estado: T.estado || null };
+  }
+
   function nivelLluvia(mm6, mm24) {
     const F = CONFIG.LLUVIA_FUERTE, P = CONFIG.LLUVIA_POSIBLE;
     return mm6 >= F.mm6 || mm24 >= F.mm24 ? 2 : mm6 >= P.mm6 || mm24 >= P.mm24 ? 1 : 0;
@@ -362,7 +490,7 @@
     return { rondas, avisos, problemas };
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes };
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

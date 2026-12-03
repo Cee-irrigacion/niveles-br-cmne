@@ -13,7 +13,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 // Roles que existen en Supabase.
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql", "05_pronostico.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
+for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql", "05_pronostico.sql", "06_modelo.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
 await db.exec(`
   insert into bocas (br, lon, lat, progresiva_m, profundidad_m, nivel_critico_m, plan, monitoreada) values
     (1, -68.70, -32.90, 0, 5.00, 0.70, 'A', true),
@@ -216,4 +216,31 @@ test("pronóstico: lo carga la clave de sensor, no se repite en el mismo minuto,
   await falla(comoAnon("select app_pronostico($1)", [SENSOR]), /Clave incorrecta/);
   // Para repasar: sin corridas antes de esa hora no hay pronóstico.
   assert.equal(await comoAnon("select app_pronostico($1, $2::timestamptz)", [CARGA, "2020-01-01T00:00:00Z"]), null);
+});
+
+test("modelo lluvia → bocas: el recolector pisa los miembros y la app baja la tabla y los miembros sólo cuando cambian", async () => {
+  const SENSOR = await uno("select crear_clave('sensor', 'Recolector de conjuntos')");
+  assert.equal(await comoAnon("select app_modelo($1)", [CARGA]), null);          // sin tabla cargada
+  await db.query("insert into modelo_respuesta (version, nota, tabla) values ('v1', 'prueba', $1::jsonb)", [JSON.stringify({ horas: [14], resp: {} })]);
+  const ini = Math.floor(Date.now() / 3600000) * 3600;
+  const pts = [{ punto: "Guaymallén", inicio: ini, modelos: { ecmwf_ifs025: [[0, 1.5], [0, 0]], gem_global: [[2, 0]] } }];
+  const q = "select app_cargar_miembros($1, $2::jsonb)";
+  assert.equal((await comoAnon(q, [SENSOR, JSON.stringify(pts)])).guardados, 1);
+  assert.equal((await comoAnon(q, [SENSOR, JSON.stringify(pts)])).guardados, 1);     // se pisa, no se acumula
+  assert.equal(Number(await uno("select count(*) from pronostico_miembros")), 1);
+  await falla(comoAnon(q, [CARGA, JSON.stringify(pts)]), /Clave incorrecta/);
+  await falla(comoAnon(q, [SENSOR, JSON.stringify([{ ...pts[0], modelos: { x: Array(61).fill([0]) } }])]), /hasta 60 miembros/);
+  await falla(comoAnon(q, [SENSOR, JSON.stringify([{ ...pts[0], inicio: ini - 3 * 86400 }])]), /hora de inicio/);
+  await falla(comoAnon("select * from pronostico_miembros"), /permission denied/);
+  await falla(comoAnon("select * from modelo_respuesta"), /permission denied/);
+  const m = await comoAnon("select app_modelo($1)", [ADMIN]);
+  assert.equal(m.version, "v1");
+  assert.deepEqual(m.tabla.horas, [14]);
+  assert.equal(m.miembros[0].t0, ini * 1000);
+  assert.deepEqual(m.miembros[0].modelos.gem_global, [[2, 0]]);
+  // Con la versión y la corrida que ya tiene el celular, no repite lo pesado.
+  const m2 = await comoAnon("select app_modelo($1, $2, $3)", [CARGA, "v1", new Date(m.corrida).toISOString()]);
+  assert.equal(m2.tabla, null);
+  assert.equal(m2.miembros, null);
+  await falla(comoAnon("select app_modelo($1)", [SENSOR]), /Clave incorrecta/);
 });

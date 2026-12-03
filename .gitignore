@@ -17,3 +17,5 @@ CLAUDE.md
 .env
 .env.*
 node_modules/
+__pycache__/
+memoria_claude/

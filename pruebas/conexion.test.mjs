@@ -127,7 +127,7 @@ test("salir borra la clave y la copia, pero no lo que falta enviar", async () =>
   b.red = false; c.encolar(ronda(1.3)); await c.enviar();
   c.salir();
   assert.equal(c.sesion(), null);
-  assert.deepEqual(c.copia(), { datos: null, capas: null });
+  assert.deepEqual(c.copia(), { datos: null, capas: null, modelo: null });
   assert.equal(c.cola().length, 1);
 });
 

@@ -6,6 +6,8 @@
 #   1. En Supabase (SQL Editor): correr base/05_pronostico.sql.
 #   2. Clave de sensor: usa el secret CLAVE_SENSOR_PRONOSTICO y, si no está, la misma
 #      del recolector de lluvia (CLAVE_SENSOR_LLUVIA). No hace falta crear otra.
+# Además baja el pronóstico por conjuntos (ECMWF, GFS, ICON y GEM: unas 140 lluvias posibles) para el
+# modelo lluvia → bocas; eso necesita base/06_modelo.sql.
 # Mientras falte la base o la clave, la tarea avisa y termina sin error.
 #
 # Datos: Open-Meteo (open-meteo.com), gratis y sin clave, licencia CC BY 4.0.
@@ -22,7 +24,7 @@ permissions:
 jobs:
   pronostico:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:

@@ -154,6 +154,10 @@ details.mas summary{cursor:pointer;font-size:.8438rem;color:var(--inst);font-wei
 .sentido{font-size:.7188rem;color:var(--txt-3);margin:8px 0 0;border-top:1px dashed var(--line);padding-top:8px}
 svg text{font-family:var(--ff)}
 .pron-b{fill:var(--agua)}
+.mod-banda{fill:var(--agua);opacity:.22} .mod-linea{fill:none;stroke:var(--agua);stroke-width:2} .mod-crit{stroke:var(--st-critico);stroke-width:1.5;stroke-dasharray:4 3}
+#mod-graf svg{display:block;width:100%;height:auto;margin-top:6px}
+.aviso-modelo{font-size:.8125rem;margin:0 0 8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);color:var(--txt-2)}
+#mod-tabla tr.e-critico th,#mod-tabla tr.e-atencion th{box-shadow:inset 4px 0 0 var(--c)}
 #pron-graf svg{display:block;width:100%;height:auto;margin-top:6px}
 .s-txt{fill:var(--txt)} .s-txt2{fill:var(--txt-2)} .s-txt3{fill:var(--txt-3)}
 .s-linea{stroke:var(--line)} .s-pared{stroke:var(--txt-2)} .s-fondo{fill:var(--line-2)}
@@ -350,6 +354,16 @@ dialog:modal{overscroll-behavior:contain}
       <p class="fuente" id="pron-fuente"></p>
     </section>
 
+    <section class="card" id="c-modelo" hidden>
+      <h2>Qué puede pasar en las bocas</h2>
+      <p class="baj">Con la lluvia pronosticada, chance de que cada boca llegue al crítico en las próximas 48 horas. Sale de un modelo hidráulico de toda la cuenca y de unas 140 lluvias posibles de cuatro modelos del tiempo.</p>
+      <p class="aviso-modelo" id="mod-aviso"></p>
+      <div class="tabla" tabindex="0" role="region" aria-label="Probabilidad por boca" id="mod-tabla"></div>
+      <p class="baj" id="mod-graf-tit"></p>
+      <div id="mod-graf"></div>
+      <p class="fuente" id="mod-fuente"></p>
+    </section>
+
     <section class="card">
       <h2>Dónde está cada boca</h2>
       <p class="baj">Ubicación real sobre la colectora. El número dentro de cada círculo es la boca y el color, su estado.</p>
@@ -534,9 +548,10 @@ function aplicarServidor(r) {
   const ex = d.extras || {}; FOTOS_OK = !!d.extras;
   FOTOS = {}; (ex.fotos || []).forEach(f => { (FOTOS[f.med] = FOTOS[f.med] || []).push(f.id); });
   LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null; PRONOSTICO = d.pronostico || null;
+  MODELO = r.modelo && r.modelo.tabla && r.modelo.miembros ? r.modelo : null; predCache = null;
   UBIC = {}; (ex.gps || []).forEach(g => { UBIC[g.med] = g; });
 }
-let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, PRONOSTICO = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
+let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, PRONOSTICO = null, MODELO = null, predCache = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
 // Fotos que todavía están en la cola del celular, por cliente_id de la medición.
 function fotosCola() { const o = {}; if (REAL) con.cola().forEach(x => { if (x.tipo === "foto") (o[x.args.p_f.de] = o[x.args.p_f.de] || []).push(x.idCola); }); return o; }
 
@@ -740,8 +755,17 @@ function renderTitular(R, t) {
   // Lluvia pronosticada: anticipar una ronda antes de que empiece.
   if (pr && !pr.viejo && pr.nivel) pend.push({ e: "atencion", txt: (pr.nivel === 2 ? "Lluvia fuerte pronosticada: " : "Lluvia posible: ") + fMm(pr.mm6) + " mm en 6 h" +
     (pr.mm24 > pr.mm6 ? " y " + fMm(pr.mm24) + " en 24 h" : "") + " desde " + fCuando(pr.t6, t) + " (cerca de " + pr.punto + (pr.prob != null ? ", " + pr.prob + " % de probabilidad" : "") + "). " +
-    (pr.demora ? "Lo que llueve ahí llega a las bocas entre " + pr.demora[0] + " y " + pr.demora[1] + " h después: conviene una ronda antes y seguir midiendo durante esas horas."
+    (pr.demora ? "Según el modelo, lo que llueve ahí empieza a notarse en las bocas entre " + fDemora(pr.demora) + " h después" +
+      (pr.hastaMadrugada ? " y la colectora puede seguir cargada hasta las " + L.CONFIG.MADRUGADA_H[1] + " de la madrugada" : "") +
+      ": conviene una ronda antes y seguir midiendo durante esas horas."
       : pr.t6 <= t ? "Conviene medir las bocas ahora." : "Conviene tener una ronda de medición antes de esa hora.") });
+  // Modelo lluvia → bocas: avisar si alguna boca tiene chance seria de llegar al crítico.
+  const pm = ahora ? prediccion(R, t) : null;
+  if (pm && !pm.viejo) {
+    const ries = Object.entries(pm.bocas).filter(([, x]) => x.pCrit >= MODELO_AVISO_PCT).sort((a, b) => b[1].pCrit - a[1].pCrit);
+    if (ries.length) pend.push({ e: "atencion", txt: "Con la lluvia pronosticada, el modelo da " + ries.map(([br, x]) => "BR " + br + " " + x.pCrit + "\u00a0%").join(", ") +
+      " de chance de llegar al crítico en 48 h" + (ries[0][1].tCrit ? " (lo más probable: " + fCuando(ries[0][1].tCrit, t) + ")" : "") + ". Es un modelo sin calibrar: sirve para prepararse, no reemplaza las rondas." });
+  }
   pend.sort((a, b) => L.GRAVEDAD[b.e] - L.GRAVEDAD[a.e]);
 
   // ---- Margen de cada boca
@@ -1119,11 +1143,13 @@ $("#copiar-planilla").addEventListener("click", ev => {
 function renderVer() {
   const t = T(), R = resumenes(t);
   if (est.sel == null) est.sel = R.slice().sort((a, b) => L.GRAVEDAD[b.estado] - L.GRAVEDAD[a.estado] || (a.margenCm ?? 1e9) - (b.margenCm ?? 1e9))[0].boca.br;
-  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderPronostico(t); renderLluvia(t); renderNovedades(t); renderPlanilla();
+  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderPronostico(t); renderModelo(R, t); renderLluvia(t); renderNovedades(t); renderPlanilla();
 }
 
 /* ---------- Lluvia de AEMSA en el evento (sólo si la base tiene lecturas) ---------- */
 const fDur = m => m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+// [0.5, 1.5] → "0,5 y 1,5"
+const fDemora = d => d.map(x => String(x).replace(".", ",")).join(" y ");
 const fMm = x => x == null ? "–" : (Math.round(x * 10) / 10).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 function renderPronostico(t) {
   const caja = $("#c-pron"), pr = est.momento === "ahora" ? L.pronostico(PRONOSTICO, t) : null;
@@ -1134,7 +1160,8 @@ function renderPronostico(t) {
     : pr.total < 0.5 ? "<b>No se pronostica lluvia en las próximas 48 horas.</b>"
     : "<b>" + rot + ".</b> Lo más lluvioso: " + fMm(pr.mm6) + " mm en 6 h desde " + esc(fCuando(pr.t6, t)) + (pr.mm24 > pr.mm6 ? " (" + fMm(pr.mm24) + " mm en 24 h)" : "") +
       ", cerca de " + esc(pr.punto) + (pr.prob != null ? ", con " + pr.prob + " % de probabilidad" : "") +
-      (pr.demora ? " (lo que llueve ahí llega a las bocas entre " + pr.demora[0] + " y " + pr.demora[1] + " h después)" : "") + ". La hora más lluviosa: " + fMm(pr.mm1) + " mm, " + esc(fCuando(pr.tPico, t)) + ".";
+      (pr.demora ? " (según el modelo, empieza a notarse en las bocas entre " + fDemora(pr.demora) + " h después" +
+        (pr.hastaMadrugada ? "; la carga puede seguir hasta la madrugada" : "") + ")" : "") + ". La hora más lluviosa: " + fMm(pr.mm1) + " mm, " + esc(fCuando(pr.tPico, t)) + ".";
   // Barras: una por hora; la escala llega por lo menos a 4 mm para que una llovizna no parezca un diluvio.
   const W = 340, H = 120, ml = 26, mr = 6, mt = 12, mb = 26, n = pr.horas.length;
   const top = Math.max(4, Math.ceil(Math.max(...pr.horas.map(h => h.mm)) / 2) * 2), bw = (W - ml - mr) / Math.max(n, 1);
@@ -1153,6 +1180,54 @@ function renderPronostico(t) {
   $("#pron-fuente").textContent = "Pronóstico de Open-Meteo (open-meteo.com, licencia CC BY 4.0), bajado a las " + fHora(PRONOSTICO.t) + " del " + fDia(PRONOSTICO.t) +
     ". Es un modelo con celdas de unos 10 km: no ve bien las tormentas puntuales, y puede llover sin aviso. Aviso «posible» desde " + C.LLUVIA_POSIBLE.mm6 + " mm en 6 h o " + C.LLUVIA_POSIBLE.mm24 +
     " en 24 h; «fuerte» desde " + C.LLUVIA_FUERTE.mm6 + " mm en 6 h o " + C.LLUVIA_FUERTE.mm24 + " en 24 h (supuestos a calibrar con cada tormenta).";
+}
+const MODELO_AVISO_PCT = 30;
+// La cuenta recorre ~140 lluvias posibles: se guarda mientras no cambien el pronóstico, las mediciones ni el cuarto de hora.
+function prediccion(R, t) {
+  if (!MODELO) return null;
+  const ult = {}; R.forEach(r => { if (r.ultima) ult[r.boca.br] = { d: r.ultima.d, t: r.ultima.t }; });
+  const clave = [MODELO.version, MODELO.corrida, Math.floor(t / 900000), JSON.stringify(ult)].join("|");
+  if (predCache && predCache.clave === clave) return predCache.v;
+  let v = null;
+  try { v = L.prediccionBocas({ tabla: MODELO.tabla, miembros: MODELO.miembros, corrida: MODELO.corrida }, ult, R.map(r => r.boca), t); }
+  catch (e) { v = null; }
+  predCache = { clave, v };
+  return v;
+}
+const fM2 = x => x == null ? "–" : x.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function renderModelo(R, t) {
+  const caja = $("#c-modelo"), pm = est.momento === "ahora" ? prediccion(R, t) : null;
+  if (!pm) { caja.hidden = true; return; }
+  caja.hidden = false;
+  const nMiem = pm.modelos.reduce((a, m) => a + m.miembros, 0);
+  $("#mod-aviso").textContent = pm.viejo ? "El pronóstico por conjuntos no se actualizó desde hace " + fEdad(pm.edadH * 60).replace(/^hace /, "") + ": no lo uses para decidir."
+    : "Modelo sin calibrar: los números son orientativos hasta compararlo con varias tormentas medidas.";
+  const filas = R.map(r => {
+    const x = pm.bocas[r.boca.br]; if (!x) return "";
+    const cls = x.pCrit >= MODELO_AVISO_PCT ? "e-critico" : x.pAten >= MODELO_AVISO_PCT ? "e-atencion" : "";
+    return '<tr class="' + cls + '"><th scope="row">BR ' + r.boca.br + '</th><td class="n num">' + x.pCrit + ' %</td><td class="n num">' + x.pAten + ' %</td>' +
+      '<td class="n num">' + fM2(x.dMin[1]) + " m</td><td>" + (x.tCrit ? esc(fCuando(x.tCrit, t)) : "–") + "</td></tr>";
+  }).join("");
+  $("#mod-tabla").innerHTML = '<table><thead><tr><th scope="col">Boca</th><th scope="col" class="n">Llega al crítico</th><th scope="col" class="n">Llega a atención</th>' +
+    '<th scope="col" class="n">Lo más cerca de la tapa (probable)</th><th scope="col">Si llega, cuándo</th></tr></thead><tbody>' + filas + "</tbody></table>";
+  // Banda para la boca elegida: lo probable y 8 de cada 10 lluvias posibles, contra el crítico.
+  const br = pm.bocas[est.sel] ? est.sel : Number(Object.keys(pm.bocas)[0]), x = pm.bocas[br], b = R.find(r => r.boca.br === br).boca;
+  $("#mod-graf-tit").textContent = "BR " + br + ": distancia de la tapa al agua que da el modelo (línea: lo probable; franja: 8 de cada 10 lluvias posibles). Tocá otra boca en el esquema para verla.";
+  const W = 340, H = 140, ml = 30, mr = 8, mt = 10, mb = 24, s = x.serie, n = s.length;
+  const vals = s.flatMap(p => [p.p10, p.p90]).concat([b.crit, 0]).filter(v => v != null);
+  const top = Math.max(1, Math.ceil(Math.max.apply(null, vals) * 2) / 2);
+  const X = i => ml + (W - ml - mr) * i / Math.max(n - 1, 1), Y = v => mt + (H - mt - mb) * Math.max(0, v) / top;   // la tapa arriba (0)
+  let g = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("BR " + br + ": lo probable es que el agua quede como mucho a " + fM2(x.dMin[1]) + " m de la tapa; el crítico es " + fM2(b.crit) + " m; " + x.pCrit + " % de chance de llegar.") + '">';
+  for (let v = 0; v <= top + 1e-9; v += top > 3 ? 1 : 0.5) g += '<line class="s-linea" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="s-txt3 num" x="' + (ml - 4) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end" font-size="9">' + v.toLocaleString("es-AR") + "</text>";
+  g += '<path class="mod-banda" d="M' + s.map((p, i) => X(i).toFixed(1) + " " + Y(p.p10).toFixed(1)).join(" L") + " L" + s.map((p, i) => [i, p]).reverse().map(([i, p]) => X(i).toFixed(1) + " " + Y(p.p90).toFixed(1)).join(" L") + 'Z"/>';
+  g += '<path class="mod-linea" d="M' + s.map((p, i) => X(i).toFixed(1) + " " + Y(p.p50).toFixed(1)).join(" L") + '"/>';
+  if (b.crit != null) g += '<line class="mod-crit" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(b.crit).toFixed(1) + '" y2="' + Y(b.crit).toFixed(1) + '"/><text class="s-txt2" x="' + (W - mr) + '" y="' + (Y(b.crit) - 3).toFixed(1) + '" text-anchor="end" font-size="9">crítico ' + fM2(b.crit) + "</text>";
+  s.forEach((p, i) => { const q = partes(p.t); if (q.min === 0 && q.hora % 12 === 0) g += '<text class="s-txt3 num" x="' + X(i).toFixed(1) + '" y="' + (H - mb + 12) + '" text-anchor="middle" font-size="9">' + (q.hora === 0 ? fDia(p.t) : dos(q.hora) + " h") + "</text>"; });
+  g += '<text class="s-txt3" x="' + ml + '" y="' + (H - 2) + '" font-size="8.5">m de la tapa al agua</text></svg>';
+  $("#mod-graf").innerHTML = g;
+  $("#mod-fuente").textContent = "Modelo hidráulico de toda la cuenca de la colectora (onda dinámica, EPA SWMM), con la red de Cloaca Máxima Digital, el embanque declarado entre Severo del Castillo y Reconquista y la lluvia que entra a la cloaca como supuesto (versión " + pm.version + "). " +
+    "Pronóstico por conjuntos de Open-Meteo (CC BY 4.0): " + pm.modelos.map(m => m.nombre.replace(/_.*/, "").toUpperCase() + " " + m.miembros).join(", ") + " (" + nMiem + " lluvias posibles), bajado a las " + fHora(pm.corrida) + " del " + fDia(pm.corrida) + ". " +
+    "Parte de la última medición de cada boca (si tiene menos de 8 h) y supone que esa diferencia con el tiempo seco se mantiene.";
 }
 function renderLluvia(t) {
   const caja = $("#c-lluvia");

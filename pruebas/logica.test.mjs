@@ -223,8 +223,47 @@ test("pronóstico de lluvia: suma las ventanas de 6 y 24 h desde la hora actual 
   assert.equal(L.pronostico({ ...c, t: ahora - 7 * H }, ahora).viejo, true);
   assert.equal(L.pronostico(null, ahora), null);
   assert.equal(L.pronostico({ t: ahora, puntos: [] }, ahora), null);
-  // Un punto lejano trae la demora hasta las bocas; los cercanos, no.
+  // Un punto de la cuenca trae la demora hasta las bocas; uno de afuera, no.
   assert.equal(p.demora, null);
+  assert.equal(p.hastaMadrugada, false);
   const lujan = L.pronostico({ t: ahora, puntos: [seco, { punto: "Luján y Chacras", t0, mm, prob }] }, ahora);
   assert.deepEqual(lujan.demora, L.CONFIG.DEMORA_PUNTO_H["Luján y Chacras"]);
+  // Llueve desde las 16 UTC = 13 h de Mendoza: la carga sigue hasta la madrugada. A la mañana, no.
+  assert.equal(lujan.hastaMadrugada, true);
+  const manana = Array(50).fill(0); manana[22] = 6;                // 08 UTC del día siguiente = 05 h de Mendoza
+  assert.equal(L.pronostico({ t: ahora, puntos: [{ punto: "Guaymallén", t0, mm: manana, prob }] }, ahora).hastaMadrugada, false);
+});
+
+test("modelo lluvia → bocas: suma las respuestas de cada miembro y cuenta en cuántos se llega al crítico", () => {
+  const H = 3600000, paso = 15 * 60000;
+  const ahora = Date.UTC(2027, 0, 15, 17, 0);           // 14:00 de Mendoza
+  const seco = Array(96).fill(3.0);                     // en seco, el agua a 3 m de la tapa
+  const sube = (m) => { const a = Array(120).fill(0); for (let i = 4; i < 12; i++) a[i] = m; return a; };   // sube de 1 a 3 h después
+  const tabla = { version: "t", paso_min: 15, horas: [2, 14], laminas: [5, 15],
+    seco: { 8: seco, 33: seco },
+    resp: { GUA: { 2: { 5: { 8: sube(0.5), 33: sube(0.2) }, 15: { 8: sube(2), 33: sube(0.6) } }, 14: { 5: { 8: sube(0.5), 33: sube(0.2) }, 15: { 8: sube(2), 33: sube(0.6) } } } } };
+  const t0 = Date.UTC(2027, 0, 15, 17, 0);
+  const lluvia = (mm) => { const a = Array(48).fill(0); a[2] = mm; return a; };   // llueve a las 16 h de Mendoza
+  // 3 miembros de un modelo: sin lluvia, 5 mm y 15 mm; 1 de otro modelo: 15 mm. Cada modelo pesa la mitad.
+  const miembros = [{ punto: "Guaymallén", t0, modelos: { a: [lluvia(0), lluvia(5), lluvia(15)], b: [lluvia(15)] } }];
+  const bocas = [{ br: 8, crit: 1.0 }, { br: 33, crit: 1.0 }];
+  const p = L.prediccionBocas({ tabla, miembros, corrida: ahora - H }, {}, bocas, ahora);
+  // BR 8 llega al crítico (3 − 2 = 1) sólo con 15 mm: 1/3 de la mitad + la otra mitad = 67 %
+  assert.equal(p.bocas[8].pCrit, 67);
+  assert.equal(p.bocas[33].pCrit, 0);
+  assert.equal(p.bocas[8].tCrit, t0 + 2 * H + 5 * paso);       // 1 h 15 min después de empezar a llover
+  assert.deepEqual(p.bocas[8].dMin, [1, 1, 3]);
+  assert.equal(p.bocas[8].conMedicion, false);
+  // Con 10 mm interpola entre 5 y 15: sube 1,25 m
+  const p10 = L.prediccionBocas({ tabla, miembros: [{ punto: "Guaymallén", t0, modelos: { a: [lluvia(10)] } }], corrida: ahora }, {}, bocas, ahora);
+  assert.equal(p10.bocas[8].dMin[1], 1.75);
+  // Una medición reciente corre el punto de partida: el agua ya está 1 m más arriba que en seco
+  const pm = L.prediccionBocas({ tabla, miembros, corrida: ahora }, { 8: { d: 2.0, t: ahora - H } }, bocas, ahora);
+  assert.equal(pm.bocas[8].conMedicion, true);
+  assert.equal(pm.bocas[8].desde, 2);
+  assert.equal(pm.bocas[8].pCrit, 67);                       // con 5 mm queda a 1,5 m: tampoco llega
+  assert.equal(pm.bocas[8].pAten, 67);
+  assert.deepEqual(pm.bocas[8].dMin, [0, 0, 2]);
+  assert.equal(L.prediccionBocas(null, {}, bocas, ahora), null);
+  assert.equal(L.prediccionBocas({ tabla, miembros: [{ punto: "Otro", t0, modelos: { a: [lluvia(5)] } }], corrida: ahora }, {}, bocas, ahora), null);
 });

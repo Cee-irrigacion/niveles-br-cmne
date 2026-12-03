@@ -67,12 +67,12 @@
       s.nombre = String(nombre || "").trim(); escribir("sesion", s);
     }
     function salir() {
-      escribir("sesion", null); escribir("datos", null); escribir("capas", null);
+      escribir("sesion", null); escribir("datos", null); escribir("capas", null); escribir("modelo", null);
       // La cola NO se borra: si quedaron cargas sin enviar, se mandan al volver a entrar.
     }
 
     /* ---------- Datos y capas, con copia en el celular ---------- */
-    const copia = () => ({ datos: leer("datos", null), capas: leer("capas", null) });
+    const copia = () => ({ datos: leer("datos", null), capas: leer("capas", null), modelo: leer("modelo", null) });
     // Devuelve { datos, capas, enLinea, error }. Sin señal devuelve la última copia.
     async function actualizar() {
       const s = sesion();
@@ -97,12 +97,24 @@
         // Pronóstico de lluvia de Open-Meteo (base/05_pronostico.sql): opcional.
         try { datos.pronostico = await rpc("app_pronostico", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.pronostico = null; }
+        // Modelo lluvia → bocas (base/06_modelo.sql): opcional. La tabla y los miembros pesan unos cientos de kB:
+        // se guardan aparte y sólo se vuelven a bajar cuando cambian.
+        try {
+          const cm = leer("modelo", null);
+          const m = await rpc("app_modelo", { p_clave: s.clave, p_version: cm ? cm.version : null,
+            p_corrida: cm && cm.corrida ? new Date(cm.corrida).toISOString() : null });
+          if (m) {
+            const nuevo = { version: m.version, nota: m.nota || null, tabla: m.tabla || (cm && cm.version === m.version ? cm.tabla : null),
+              corrida: m.corrida, miembros: m.miembros || (cm && cm.corrida === m.corrida ? cm.miembros : null) };
+            escribir("modelo", nuevo);
+          } else escribir("modelo", null);
+        } catch (e) { if (e.red) throw e; }
         datos.recibido = ahora();
         escribir("datos", datos);
-        return { datos, capas: leer("capas", null), enLinea: true, error: null };
+        return { datos, capas: leer("capas", null), modelo: leer("modelo", null), enLinea: true, error: null };
       } catch (e) {
         if (!e.red) throw e;
-        return { datos: cp.datos, capas: cp.capas, enLinea: false, error: e };
+        return { datos: cp.datos, capas: cp.capas, modelo: cp.modelo, enLinea: false, error: e };
       }
     }
 

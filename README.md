@@ -36,6 +36,9 @@ Sólo código. **No se publican** las mediciones, el catastro de bocas del opera
 | `base/04_lluvia.sql` | Lluvia de estaciones de AEMSA (tabla, clave de tipo «sensor» y funciones). Sólo con autorización de AEMSA |
 | `base/05_pronostico.sql` | Pronóstico de lluvia de Open-Meteo: cada corrida queda guardada (registro para comparar con los niveles) |
 | `herramientas/pronostico.mjs` y `.github/workflows/pronostico.yml` | Recolector del pronóstico: cada hora baja la lluvia de las próximas 48 h en cuatro puntos del Gran Mendoza, Luján incluido |
+| `base/06_modelo.sql` | Modelo lluvia → bocas: tabla de respuesta (se carga aparte, desde un archivo privado) y último pronóstico por conjuntos |
+| `modelo/` | Modelo hidráulico de toda la cuenca de la colectora (EPA SWMM, con pyswmm): arma la tabla de respuesta. Lee la red de Cloaca Máxima Digital; lo que produce tiene geometría de AySAM y queda fuera del repositorio. Ver `modelo/LEEME.md` |
+| `herramientas/sql_modelo.mjs` | Pasa la tabla de respuesta a un SQL privado para cargarla en la base |
 | `.github/workflows/lluvia.yml` | Recolector de lluvia cada 10 min. Apagado hasta que la variable `AEMSA_AUTORIZADO` valga `si` |
 | `pruebas/conexion.test.mjs` | Pruebas de la conexión y la cola sin señal |
 | `herramientas/semilla_sql.mjs` | Arma el SQL de la carga inicial a partir de los datos de trabajo |
@@ -60,7 +63,7 @@ La base vive en Supabase (PostgreSQL). El esquema está en [`base/01_esquema.sql
 - Si el celular reintenta un envío, no se duplica: cada medición lleva un identificador que genera el propio celular.
 - `app_latido()` no devuelve datos: sirve para que el plan gratuito no pause el proyecto por inactividad.
 
-Instalación en un proyecto nuevo: SQL Editor → pegar `base/01_esquema.sql` → Run, después `base/02_capas.sql`, `base/03_fotos.sql`, `base/04_lluvia.sql` y `base/05_pronostico.sql`. La carga de bocas y del histórico se arma con `herramientas/semilla_sql.mjs` a partir de los datos de trabajo, que no están en el repositorio.
+Instalación en un proyecto nuevo: SQL Editor → pegar `base/01_esquema.sql` → Run, después `base/02_capas.sql`, `base/03_fotos.sql`, `base/04_lluvia.sql`, `base/05_pronostico.sql` y `base/06_modelo.sql` (más la tabla de respuesta, que se arma con `modelo/respuesta.py` y `herramientas/sql_modelo.mjs`). La carga de bocas y del histórico se arma con `herramientas/semilla_sql.mjs` a partir de los datos de trabajo, que no están en el repositorio.
 
 ## Pruebas
 
