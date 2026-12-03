@@ -169,6 +169,8 @@ details.mas summary{cursor:pointer;font-size:.8438rem;color:var(--inst);font-wei
 .pozo .prog{font-size:.6562rem;color:var(--txt-3)}
 .sentido{font-size:.7188rem;color:var(--txt-3);margin:8px 0 0;border-top:1px dashed var(--line);padding-top:8px}
 svg text{font-family:var(--ff)}
+.pron-b{fill:var(--agua)}
+#pron-graf svg{display:block;width:100%;height:auto;margin-top:6px}
 .s-txt{fill:var(--txt)} .s-txt2{fill:var(--txt-2)} .s-txt3{fill:var(--txt-3)}
 .s-linea{stroke:var(--line)} .s-pared{stroke:var(--txt-2)} .s-fondo{fill:var(--line-2)}
 .s-crit{stroke:var(--st-critico)} .s-inst{stroke:var(--inst)} .f-inst{fill:var(--inst)} .f-card{fill:var(--card)} .st-card{stroke:var(--card)}
@@ -356,6 +358,14 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="ficha"></section>
 
+    <section class="card" id="c-pron" hidden>
+      <h2>Lluvia pronosticada</h2>
+      <p class="baj">Próximas 48 horas sobre el Gran Mendoza. Cada barra es la lluvia de una hora, en el punto donde más llueve.</p>
+      <p class="proy" id="pron-txt"></p>
+      <div id="pron-graf"></div>
+      <p class="fuente" id="pron-fuente"></p>
+    </section>
+
     <section class="card">
       <h2>Dónde está cada boca</h2>
       <p class="baj">Ubicación real sobre la colectora. El número dentro de cada círculo es la boca y el color, su estado.</p>
@@ -402,6 +412,7 @@ dialog:modal{overscroll-behavior:contain}
         <li>Niveles críticos: AySAM, nota EI-8095-2026. Planes A y B: Resolución 1328/26 del DGI.</li>
         <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso, o más de 8 horas sin evento. Con un plan en marcha, se indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico.</li>
         <li>«Llegaría al crítico en…» es una proyección con las dos últimas mediciones. No es una medición ni un pronóstico.</li>
+        <li>La lluvia pronosticada es de Open-Meteo, un modelo con celdas de unos 10 km, y se actualiza cada hora. Avisa antes de una tormenta, pero no ve bien las tormentas puntuales: no reemplaza las rondas.</li>
         <li id="pie-modo">Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
       </ul>
       <div class="fila-btn" id="pie-salir" hidden style="margin-top:10px"><button type="button" class="btn chi" id="salir">Salir (cambiar de clave o de persona)</button></div>
@@ -497,6 +508,13 @@ dialog:modal{overscroll-behavior:contain}
     SALTO_AVISO_M: 1.0,        // aviso si cambia más de 1 m respecto de la anterior (hasta 3 h antes)
     SALTO_VENTANA_MIN: 180,
     VISTA_ESQUEMA_M: 2.5,      // metros bajo la tapa que muestra el esquema
+    // Pronóstico de lluvia (Open-Meteo) sobre el Gran Mendoza, próximas 48 h.
+    // SUPUESTO (03/12/2026): cortes iniciales, a calibrar comparando cada pronóstico guardado con los niveles.
+    // El modelo tiene celdas de ~10 km y no ve bien las tormentas puntuales: puede haber evento sin aviso.
+    LLUVIA_POSIBLE: { mm6: 5, mm24: 10 },   // «Lluvia posible»: 5 mm en 6 h o 10 mm en 24 h
+    LLUVIA_FUERTE: { mm6: 15, mm24: 25 },   // «Lluvia fuerte»: 15 mm en 6 h o 25 mm en 24 h
+    PRONOSTICO_H: 48,                       // horas hacia adelante que se miran
+    PRONOSTICO_VIEJO_H: 6,                  // un pronóstico de hace más de 6 h no se usa para avisar
   };
 
   /* "0,85" · "0.85" · " 0,85 m" → 0.85 · vacío → null · cualquier otra cosa → NaN */
@@ -705,6 +723,58 @@ dialog:modal{overscroll-behavior:contain}
     return out.sort((a, b) => b.mm - a.mm || a.est.localeCompare(b.est));
   }
 
+  /* Pronóstico de lluvia de las próximas horas.
+     corrida: {t, puntos: [{punto, t0, mm: [...], prob: [...]}]}: t = cuándo se bajó (ms),
+     t0 = hora de mm[0] (ms) y una posición por hora. Sólo se miran las horas desde la actual
+     hasta CONFIG.PRONOSTICO_H más adelante.
+     Devuelve {nivel 0/1/2, mm1, mm6, mm24, t6 (primera hora con lluvia de las 6 h más lluviosas), tPico (hora más lluviosa),
+     punto (el de más lluvia), prob (probabilidad máxima de esas 6 h), total, edadH, viejo,
+     horas: [{t, mm, prob}] con lo máximo de todos los puntos en cada hora} o null si no hay datos. */
+  function pronostico(corrida, ahora) {
+    if (!corrida || !corrida.puntos || !corrida.puntos.length) return null;
+    const H = 3600000, desde = Math.floor(ahora / H) * H, hasta = desde + CONFIG.PRONOSTICO_H * H;
+    const suma = (a, i, n) => { let x = 0; for (let k = i; k < i + n && k < a.length; k++) x += a[k].mm; return x; };
+    const comb = {};
+    let peor = null;
+    corrida.puntos.forEach((p) => {
+      const hs = [];
+      (p.mm || []).forEach((v, i) => {
+        const t = p.t0 + i * H;
+        if (t < desde || t >= hasta) return;
+        const mm = Math.max(0, Number(v) || 0), pr = p.prob && p.prob[i] != null ? Number(p.prob[i]) : null;
+        hs.push({ t, mm, prob: pr });
+        const c = comb[t] || (comb[t] = { t, mm: 0, prob: null });
+        c.mm = Math.max(c.mm, mm);
+        if (pr != null) c.prob = Math.max(c.prob == null ? 0 : c.prob, pr);
+      });
+      if (!hs.length) return;
+      const r = { punto: p.punto, mm1: 0, tPico: hs[0].t, mm6: 0, t6: hs[0].t, mm24: 0, prob: null, total: 0 };
+      hs.forEach((h, i) => {
+        r.total += h.mm;
+        if (h.mm > r.mm1) { r.mm1 = h.mm; r.tPico = h.t; }
+        const s6 = suma(hs, i, 6), s24 = suma(hs, i, 24);
+        if (s6 > r.mm6) { r.mm6 = s6; r.t6 = h.t; }
+        if (s24 > r.mm24) r.mm24 = s24;
+      });
+      // Dentro de las 6 h más lluviosas: desde cuándo llueve y la probabilidad más alta.
+      const w = hs.filter((h) => h.t >= r.t6 && h.t < r.t6 + 6 * H);
+      const primera = w.find((h) => h.mm > 0); if (primera) r.t6 = primera.t;
+      w.forEach((h) => { if (h.prob != null) r.prob = Math.max(r.prob == null ? 0 : r.prob, h.prob); });
+      r.nivel = nivelLluvia(r.mm6, r.mm24);
+      if (!peor || r.nivel > peor.nivel || (r.nivel === peor.nivel && (r.mm24 > peor.mm24 || (r.mm24 === peor.mm24 && r.mm6 > peor.mm6)))) peor = r;
+    });
+    if (!peor) return null;
+    const red = (x) => Math.round(x * 10) / 10;
+    const edadH = (ahora - corrida.t) / H;
+    return { nivel: peor.nivel, mm1: red(peor.mm1), mm6: red(peor.mm6), mm24: red(peor.mm24), t6: peor.t6, tPico: peor.tPico,
+      punto: peor.punto, prob: peor.prob, total: red(peor.total), edadH, viejo: edadH > CONFIG.PRONOSTICO_VIEJO_H,
+      horas: Object.keys(comb).map(Number).sort((a, b) => a - b).map((t) => ({ t, mm: red(comb[t].mm), prob: comb[t].prob })) };
+  }
+  function nivelLluvia(mm6, mm24) {
+    const F = CONFIG.LLUVIA_FUERTE, P = CONFIG.LLUVIA_POSIBLE;
+    return mm6 >= F.mm6 || mm24 >= F.mm24 ? 2 : mm6 >= P.mm6 || mm24 >= P.mm24 ? 1 : 0;
+  }
+
   /* Fecha y hora de Mendoza → milisegundos. Argentina está en UTC−3 todo el año (sin horario de verano). */
   function mendozaMs(p) {
     return Date.UTC(p.anio, p.mes - 1, p.dia, p.hora, p.min) + 3 * 3600000;
@@ -779,7 +849,7 @@ dialog:modal{overscroll-behavior:contain}
     return { rondas, avisos, problemas };
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, validar, mensajeRonda, mendozaMs, leerMensajes };
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -881,6 +951,9 @@ dialog:modal{overscroll-behavior:contain}
           try { datos.lluviaAhora = await rpc("app_lluvia", { p_clave: s.clave, p_desde: new Date(h - 3 * 3600000).toISOString(), p_hasta: new Date(h).toISOString() }); }
           catch (e) { if (e.red) throw e; datos.lluviaAhora = null; }
         } else datos.lluviaAhora = null;
+        // Pronóstico de lluvia de Open-Meteo (base/05_pronostico.sql): opcional.
+        try { datos.pronostico = await rpc("app_pronostico", { p_clave: s.clave }); }
+        catch (e) { if (e.red) throw e; datos.pronostico = null; }
         datos.recibido = ahora();
         escribir("datos", datos);
         return { datos, capas: leer("capas", null), enLinea: true, error: null };
@@ -1023,10 +1096,10 @@ function aplicarServidor(r) {
   // Fotos (sin la imagen: se baja al tocarla) y distancia del celular a la boca, por medición.
   const ex = d.extras || {}; FOTOS_OK = !!d.extras;
   FOTOS = {}; (ex.fotos || []).forEach(f => { (FOTOS[f.med] = FOTOS[f.med] || []).push(f.id); });
-  LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null;
+  LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null; PRONOSTICO = d.pronostico || null;
   UBIC = {}; (ex.gps || []).forEach(g => { UBIC[g.med] = g; });
 }
-let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
+let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, PRONOSTICO = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
 // Fotos que todavía están en la cola del celular, por cliente_id de la medición.
 function fotosCola() { const o = {}; if (REAL) con.cola().forEach(x => { if (x.tipo === "foto") (o[x.args.p_f.de] = o[x.args.p_f.de] || []).push(x.idCola); }); return o; }
 
@@ -1101,6 +1174,9 @@ function tendTxt(r) {
 // Un dato viejo nunca se muestra como si fuera de ahora: pasa a «Sin dato reciente» y dice qué marcaba.
 const SVG_A = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 const ICO_RELOJ = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+const ICO_NUBE = SVG_A + '<path d="M7 17.5a4.5 4.5 0 1 1 1.4-8.8A6 6 0 0 1 19.4 11a3.3 3.3 0 0 1-.7 6.5H7z"/></svg>';
+// «hoy a las 17:00», «mañana a las 03:00» o «el 05/12 a las 10:00» (hora de Mendoza)
+const fCuando = (t0, t) => t0 <= t ? "ahora" : (fDia(t0) === fDia(t) ? "hoy" : fDia(t0) === fDia(t + 86400000) ? "mañana" : "el " + fDia(t0)) + " a las " + fHora(t0);
 const ICO_LLUVIA = SVG_A + '<path d="M7 14.5a4 4 0 1 1 1.3-7.8A5.5 5.5 0 0 1 18.6 9a3 3 0 0 1-.6 5.5H7z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/></svg>';
 const ICO_EVENTO = SVG_A + '<path d="M5 21V4h11l-2.5 4L16 12H5"/></svg>';
 const ICO_MARCHA = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z" fill="currentColor"/></svg>';
@@ -1164,6 +1240,10 @@ function renderTitular(R, t) {
   else if (conTend.length) hechos.push({ ico: ICO.estable, txt: "Niveles estables" });
   const ll = ahora ? lluviaAhora(t) : null;
   if (ll) hechos.push(ll);
+  const pr = ahora ? L.pronostico(PRONOSTICO, t) : null;
+  if (pr) hechos.push(pr.viejo ? { ico: ICO_NUBE, txt: "Pronóstico sin actualizar (de hace " + fEdad(pr.edadH * 60).replace(/^hace /, "") + ")" }
+    : pr.nivel ? { mal: true, ico: ICO_NUBE, txt: "Pronóstico: " + fMm(pr.mm6) + " mm en 6 h desde " + fCuando(pr.t6, t) }
+    : { ico: ICO_NUBE, txt: pr.mm6 >= 1 ? "Pronóstico: hasta " + fMm(pr.mm6) + " mm en 6 h" : "Sin lluvia pronosticada (48 h)" });
   const cerrado = !!S.evento && S.evento.fin != null && t > S.evento.fin;
   if (S.evento && t >= S.evento.inicio) hechos.push({ ico: ICO_EVENTO, txt: cerrado ? "Sin evento abierto (el último cerró el " + fDiaHora(S.evento.fin) + ")" : "Evento abierto desde el " + fDiaHora(S.evento.inicio) });
 
@@ -1220,6 +1300,10 @@ function renderTitular(R, t) {
     pend.push({ e: "atencion", txt: (viejas.length === R.length ? "Pedir una ronda nueva: la última es de las " + hd(tUlt) + " (" + fEdad((t - tUlt) / 60000) + ")." : "Pedir medición de " + lista(viejas.map(nom)) + ": no tiene" + (viejas.length > 1 ? "n" : "") + " dato reciente.") +
       (todoNormal && eventoAbierto(t) ? " Marcaba niveles normales: si la contingencia terminó, DIRCAS cierra el evento." : "") });
   }
+  // Lluvia pronosticada: anticipar una ronda antes de que empiece.
+  if (pr && !pr.viejo && pr.nivel) pend.push({ e: "atencion", txt: (pr.nivel === 2 ? "Lluvia fuerte pronosticada: " : "Lluvia posible: ") + fMm(pr.mm6) + " mm en 6 h" +
+    (pr.mm24 > pr.mm6 ? " y " + fMm(pr.mm24) + " en 24 h" : "") + " desde " + fCuando(pr.t6, t) + " (cerca de " + pr.punto + (pr.prob != null ? ", " + pr.prob + " % de probabilidad" : "") + "). " +
+    (pr.t6 <= t ? "Conviene medir las bocas ahora." : "Conviene tener una ronda de medición antes de esa hora.") });
   pend.sort((a, b) => L.GRAVEDAD[b.e] - L.GRAVEDAD[a.e]);
 
   // ---- Margen de cada boca
@@ -1597,12 +1681,40 @@ $("#copiar-planilla").addEventListener("click", ev => {
 function renderVer() {
   const t = T(), R = resumenes(t);
   if (est.sel == null) est.sel = R.slice().sort((a, b) => L.GRAVEDAD[b.estado] - L.GRAVEDAD[a.estado] || (a.margenCm ?? 1e9) - (b.margenCm ?? 1e9))[0].boca.br;
-  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderLluvia(t); renderNovedades(t); renderPlanilla();
+  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderPronostico(t); renderLluvia(t); renderNovedades(t); renderPlanilla();
 }
 
 /* ---------- Lluvia de AEMSA en el evento (sólo si la base tiene lecturas) ---------- */
 const fDur = m => m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 const fMm = x => x == null ? "–" : (Math.round(x * 10) / 10).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function renderPronostico(t) {
+  const caja = $("#c-pron"), pr = est.momento === "ahora" ? L.pronostico(PRONOSTICO, t) : null;
+  if (!pr) { caja.hidden = true; return; }
+  caja.hidden = false;
+  const C = L.CONFIG, rot = ["Sin aviso", "Lluvia posible", "Lluvia fuerte"][pr.nivel];
+  $("#pron-txt").innerHTML = pr.viejo ? "<b>El pronóstico no se actualizó desde hace " + esc(fEdad(pr.edadH * 60).replace(/^hace /, "")) + ".</b> Puede que la tarea que lo baja haya fallado: no lo uses para decidir."
+    : pr.total < 0.5 ? "<b>No se pronostica lluvia en las próximas 48 horas.</b>"
+    : "<b>" + rot + ".</b> Lo más lluvioso: " + fMm(pr.mm6) + " mm en 6 h desde " + esc(fCuando(pr.t6, t)) + (pr.mm24 > pr.mm6 ? " (" + fMm(pr.mm24) + " mm en 24 h)" : "") +
+      ", cerca de " + esc(pr.punto) + (pr.prob != null ? ", con " + pr.prob + " % de probabilidad" : "") + ". La hora más lluviosa: " + fMm(pr.mm1) + " mm, " + esc(fCuando(pr.tPico, t)) + ".";
+  // Barras: una por hora; la escala llega por lo menos a 4 mm para que una llovizna no parezca un diluvio.
+  const W = 340, H = 120, ml = 26, mr = 6, mt = 12, mb = 26, n = pr.horas.length;
+  const top = Math.max(4, Math.ceil(Math.max(...pr.horas.map(h => h.mm)) / 2) * 2), bw = (W - ml - mr) / Math.max(n, 1);
+  const Y = v => mt + (H - mt - mb) * (1 - v / top);
+  let g = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Lluvia pronosticada hora por hora, próximas 48 horas. ' + esc(pr.total < 0.5 ? "Sin lluvia." : "Máximo " + fMm(pr.mm1) + " mm en una hora.") + '">';
+  [0, top / 2, top].forEach(v => { g += '<line class="s-linea" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="s-txt3 num" x="' + (ml - 4) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end" font-size="9">' + (Math.round(v * 10) / 10).toLocaleString("es-AR") + "</text>"; });
+  pr.horas.forEach((h, i) => {
+    const x = ml + i * bw, y = Y(h.mm), alto = Y(0) - y;
+    if (h.mm > 0) g += '<rect class="pron-b" x="' + (x + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(bw - 2, 1).toFixed(1) + '" height="' + Math.max(alto, 1).toFixed(1) + '" rx="1.5"><title>' + fDia(h.t) + " " + fHora(h.t) + ": " + fMm(h.mm) + " mm" + (h.prob != null ? " · " + h.prob + " %" : "") + "</title></rect>";
+    const p = partes(h.t);
+    if (p.hora % 6 === 0) g += '<text class="s-txt3 num" x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - mb + 12) + '" text-anchor="middle" font-size="9">' + dos(p.hora) + "</text>" +
+      (p.hora === 0 ? '<line class="s-linea" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + mt + '" y2="' + (H - mb) + '"/><text class="s-txt2" x="' + (x + 2).toFixed(1) + '" y="' + (H - 3) + '" font-size="9">' + fDia(h.t) + "</text>" : "");
+  });
+  g += '<text class="s-txt3" x="' + ml + '" y="8" font-size="8.5">mm por hora</text></svg>';
+  $("#pron-graf").innerHTML = g;
+  $("#pron-fuente").textContent = "Pronóstico de Open-Meteo (open-meteo.com, licencia CC BY 4.0), bajado a las " + fHora(PRONOSTICO.t) + " del " + fDia(PRONOSTICO.t) +
+    ". Es un modelo con celdas de unos 10 km: no ve bien las tormentas puntuales, y puede llover sin aviso. Aviso «posible» desde " + C.LLUVIA_POSIBLE.mm6 + " mm en 6 h o " + C.LLUVIA_POSIBLE.mm24 +
+    " en 24 h; «fuerte» desde " + C.LLUVIA_FUERTE.mm6 + " mm en 6 h o " + C.LLUVIA_FUERTE.mm24 + " en 24 h (supuestos a calibrar con cada tormenta).";
+}
 function renderLluvia(t) {
   const caja = $("#c-lluvia");
   if (!LLUVIA || !LLUVIA.lecturas || !LLUVIA.lecturas.length) { caja.hidden = true; return; }

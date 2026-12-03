@@ -1,0 +1,41 @@
+# Pronóstico de lluvia: cada hora baja de Open-Meteo la lluvia de las próximas 48 h
+# en tres puntos del Gran Mendoza y la guarda en la base (herramientas/pronostico.mjs,
+# base/05_pronostico.sql). La app la muestra en el tablero de «Ver».
+#
+# Para que guarde:
+#   1. En Supabase (SQL Editor): correr base/05_pronostico.sql.
+#   2. Clave de sensor: usa el secret CLAVE_SENSOR_PRONOSTICO y, si no está, la misma
+#      del recolector de lluvia (CLAVE_SENSOR_LLUVIA). No hace falta crear otra.
+# Mientras falte la base o la clave, la tarea avisa y termina sin error.
+#
+# Datos: Open-Meteo (open-meteo.com), gratis y sin clave, licencia CC BY 4.0.
+name: Pronóstico de lluvia
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pronostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            conexion.json
+            herramientas/pronostico.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bajar el pronóstico y guardarlo en la base
+        env:
+          CLAVE: ${{ secrets.CLAVE_SENSOR_PRONOSTICO || secrets.CLAVE_SENSOR_LLUVIA }}
+        run: node herramientas/pronostico.mjs

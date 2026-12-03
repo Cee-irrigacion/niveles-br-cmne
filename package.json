@@ -3,7 +3,7 @@
   "private": true,
   "description": "Niveles en bocas de registro de la Colectora Máxima Noreste",
   "scripts": {
-    "test": "node --test pruebas/logica.test.mjs pruebas/conexion.test.mjs pruebas/base.test.mjs",
+    "test": "node --test pruebas/logica.test.mjs pruebas/conexion.test.mjs pruebas/base.test.mjs pruebas/pronostico.test.mjs",
     "armar": "node herramientas/armar.mjs",
     "prueba-local": "node herramientas/servidor_prueba.mjs"
   },

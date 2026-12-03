@@ -18,6 +18,13 @@
     SALTO_AVISO_M: 1.0,        // aviso si cambia más de 1 m respecto de la anterior (hasta 3 h antes)
     SALTO_VENTANA_MIN: 180,
     VISTA_ESQUEMA_M: 2.5,      // metros bajo la tapa que muestra el esquema
+    // Pronóstico de lluvia (Open-Meteo) sobre el Gran Mendoza, próximas 48 h.
+    // SUPUESTO (03/12/2026): cortes iniciales, a calibrar comparando cada pronóstico guardado con los niveles.
+    // El modelo tiene celdas de ~10 km y no ve bien las tormentas puntuales: puede haber evento sin aviso.
+    LLUVIA_POSIBLE: { mm6: 5, mm24: 10 },   // «Lluvia posible»: 5 mm en 6 h o 10 mm en 24 h
+    LLUVIA_FUERTE: { mm6: 15, mm24: 25 },   // «Lluvia fuerte»: 15 mm en 6 h o 25 mm en 24 h
+    PRONOSTICO_H: 48,                       // horas hacia adelante que se miran
+    PRONOSTICO_VIEJO_H: 6,                  // un pronóstico de hace más de 6 h no se usa para avisar
   };
 
   /* "0,85" · "0.85" · " 0,85 m" → 0.85 · vacío → null · cualquier otra cosa → NaN */
@@ -226,6 +233,58 @@
     return out.sort((a, b) => b.mm - a.mm || a.est.localeCompare(b.est));
   }
 
+  /* Pronóstico de lluvia de las próximas horas.
+     corrida: {t, puntos: [{punto, t0, mm: [...], prob: [...]}]}: t = cuándo se bajó (ms),
+     t0 = hora de mm[0] (ms) y una posición por hora. Sólo se miran las horas desde la actual
+     hasta CONFIG.PRONOSTICO_H más adelante.
+     Devuelve {nivel 0/1/2, mm1, mm6, mm24, t6 (primera hora con lluvia de las 6 h más lluviosas), tPico (hora más lluviosa),
+     punto (el de más lluvia), prob (probabilidad máxima de esas 6 h), total, edadH, viejo,
+     horas: [{t, mm, prob}] con lo máximo de todos los puntos en cada hora} o null si no hay datos. */
+  function pronostico(corrida, ahora) {
+    if (!corrida || !corrida.puntos || !corrida.puntos.length) return null;
+    const H = 3600000, desde = Math.floor(ahora / H) * H, hasta = desde + CONFIG.PRONOSTICO_H * H;
+    const suma = (a, i, n) => { let x = 0; for (let k = i; k < i + n && k < a.length; k++) x += a[k].mm; return x; };
+    const comb = {};
+    let peor = null;
+    corrida.puntos.forEach((p) => {
+      const hs = [];
+      (p.mm || []).forEach((v, i) => {
+        const t = p.t0 + i * H;
+        if (t < desde || t >= hasta) return;
+        const mm = Math.max(0, Number(v) || 0), pr = p.prob && p.prob[i] != null ? Number(p.prob[i]) : null;
+        hs.push({ t, mm, prob: pr });
+        const c = comb[t] || (comb[t] = { t, mm: 0, prob: null });
+        c.mm = Math.max(c.mm, mm);
+        if (pr != null) c.prob = Math.max(c.prob == null ? 0 : c.prob, pr);
+      });
+      if (!hs.length) return;
+      const r = { punto: p.punto, mm1: 0, tPico: hs[0].t, mm6: 0, t6: hs[0].t, mm24: 0, prob: null, total: 0 };
+      hs.forEach((h, i) => {
+        r.total += h.mm;
+        if (h.mm > r.mm1) { r.mm1 = h.mm; r.tPico = h.t; }
+        const s6 = suma(hs, i, 6), s24 = suma(hs, i, 24);
+        if (s6 > r.mm6) { r.mm6 = s6; r.t6 = h.t; }
+        if (s24 > r.mm24) r.mm24 = s24;
+      });
+      // Dentro de las 6 h más lluviosas: desde cuándo llueve y la probabilidad más alta.
+      const w = hs.filter((h) => h.t >= r.t6 && h.t < r.t6 + 6 * H);
+      const primera = w.find((h) => h.mm > 0); if (primera) r.t6 = primera.t;
+      w.forEach((h) => { if (h.prob != null) r.prob = Math.max(r.prob == null ? 0 : r.prob, h.prob); });
+      r.nivel = nivelLluvia(r.mm6, r.mm24);
+      if (!peor || r.nivel > peor.nivel || (r.nivel === peor.nivel && (r.mm24 > peor.mm24 || (r.mm24 === peor.mm24 && r.mm6 > peor.mm6)))) peor = r;
+    });
+    if (!peor) return null;
+    const red = (x) => Math.round(x * 10) / 10;
+    const edadH = (ahora - corrida.t) / H;
+    return { nivel: peor.nivel, mm1: red(peor.mm1), mm6: red(peor.mm6), mm24: red(peor.mm24), t6: peor.t6, tPico: peor.tPico,
+      punto: peor.punto, prob: peor.prob, total: red(peor.total), edadH, viejo: edadH > CONFIG.PRONOSTICO_VIEJO_H,
+      horas: Object.keys(comb).map(Number).sort((a, b) => a - b).map((t) => ({ t, mm: red(comb[t].mm), prob: comb[t].prob })) };
+  }
+  function nivelLluvia(mm6, mm24) {
+    const F = CONFIG.LLUVIA_FUERTE, P = CONFIG.LLUVIA_POSIBLE;
+    return mm6 >= F.mm6 || mm24 >= F.mm24 ? 2 : mm6 >= P.mm6 || mm24 >= P.mm24 ? 1 : 0;
+  }
+
   /* Fecha y hora de Mendoza → milisegundos. Argentina está en UTC−3 todo el año (sin horario de verano). */
   function mendozaMs(p) {
     return Date.UTC(p.anio, p.mes - 1, p.dia, p.hora, p.min) + 3 * 3600000;
@@ -300,7 +359,7 @@
     return { rondas, avisos, problemas };
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, validar, mensajeRonda, mendozaMs, leerMensajes };
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

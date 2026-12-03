@@ -5,7 +5,7 @@ Aplicación web para celular de la Dirección de Regulación y Control de Agua y
 Tiene dos partes:
 
 - **Cargar:** personal del operador, parado junto a una boca de registro, anota la distancia de la tapa al agua. La app le arma el mensaje para el grupo de avisos. Las maniobras de los planes se cargan con dos toques, y las mediciones que llegaron sólo por el grupo de WhatsApp se pueden pegar tal como vienen.
-- **Ver:** arriba, un tablero de situación (estado general, planes A y B, margen de cada boca y qué hay que hacer); debajo, cada boca en un esquema y en un mapa, con su estado respecto del nivel crítico y cómo viene evolucionando. Un dato viejo nunca se muestra como si fuera de ahora.
+- **Ver:** arriba, un tablero de situación (estado general, planes A y B, margen de cada boca, lluvia pronosticada y qué hay que hacer); debajo, cada boca en un esquema y en un mapa, con su estado respecto del nivel crítico y cómo viene evolucionando. Un dato viejo nunca se muestra como si fuera de ahora.
 
 Sirve de apoyo al protocolo de contingencias de la colectora (Resolución 1328/26 del DGI), que pide dar vista al DGI de los niveles en las bocas que disparan los planes.
 
@@ -34,6 +34,8 @@ Sólo código. **No se publican** las mediciones, el catastro de bocas del opera
 | `base/02_capas.sql` | Capas del mapa guardadas en la base, detrás de la clave |
 | `base/03_fotos.sql` | Fotos de las mediciones (dentro de la base, detrás de la clave) y distancia del celular a la boca en la planilla |
 | `base/04_lluvia.sql` | Lluvia de estaciones de AEMSA (tabla, clave de tipo «sensor» y funciones). Sólo con autorización de AEMSA |
+| `base/05_pronostico.sql` | Pronóstico de lluvia de Open-Meteo: cada corrida queda guardada (registro para comparar con los niveles) |
+| `herramientas/pronostico.mjs` y `.github/workflows/pronostico.yml` | Recolector del pronóstico: cada hora baja la lluvia de las próximas 48 h en tres puntos del Gran Mendoza |
 | `.github/workflows/lluvia.yml` | Recolector de lluvia cada 10 min. Apagado hasta que la variable `AEMSA_AUTORIZADO` valga `si` |
 | `pruebas/conexion.test.mjs` | Pruebas de la conexión y la cola sin señal |
 | `herramientas/semilla_sql.mjs` | Arma el SQL de la carga inicial a partir de los datos de trabajo |
@@ -46,7 +48,7 @@ El nivel que informa el operador es la **distancia de la tapa al agua**, en metr
 - Margen = medido − nivel crítico. En cero o menos, corresponde pedir el plan de contingencia.
 - La app guarda la medida tal como se leyó; todo lo demás se calcula.
 
-El corte de «atención» (30 cm antes del crítico) es provisorio. «Dato viejo»: más de 2 horas con un evento en curso, más de 8 sin evento. Con un plan en marcha, la app indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico (criterio de DIRCAS, 02/12/2026). Todo eso está en `CONFIG`, al comienzo de `src/logica.js`.
+El corte de «atención» (30 cm antes del crítico) es provisorio. También los avisos de lluvia pronosticada: «posible» desde 5 mm en 6 h o 10 mm en 24 h, «fuerte» desde 15 mm en 6 h o 25 mm en 24 h (pronóstico de Open-Meteo, licencia CC BY 4.0; no ve bien las tormentas puntuales). «Dato viejo»: más de 2 horas con un evento en curso, más de 8 sin evento. Con un plan en marcha, la app indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico (criterio de DIRCAS, 02/12/2026). Todo eso está en `CONFIG`, al comienzo de `src/logica.js`.
 
 ## Base de datos
 
@@ -58,7 +60,7 @@ La base vive en Supabase (PostgreSQL). El esquema está en [`base/01_esquema.sql
 - Si el celular reintenta un envío, no se duplica: cada medición lleva un identificador que genera el propio celular.
 - `app_latido()` no devuelve datos: sirve para que el plan gratuito no pause el proyecto por inactividad.
 
-Instalación en un proyecto nuevo: SQL Editor → pegar `base/01_esquema.sql` → Run, después `base/02_capas.sql`, `base/03_fotos.sql` y `base/04_lluvia.sql`. La carga de bocas y del histórico se arma con `herramientas/semilla_sql.mjs` a partir de los datos de trabajo, que no están en el repositorio.
+Instalación en un proyecto nuevo: SQL Editor → pegar `base/01_esquema.sql` → Run, después `base/02_capas.sql`, `base/03_fotos.sql`, `base/04_lluvia.sql` y `base/05_pronostico.sql`. La carga de bocas y del histórico se arma con `herramientas/semilla_sql.mjs` a partir de los datos de trabajo, que no están en el repositorio.
 
 ## Pruebas
 

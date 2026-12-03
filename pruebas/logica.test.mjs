@@ -199,3 +199,28 @@ test("mensajes del grupo: con y sin encabezado de WhatsApp, avisos y lo que no s
   // Hora de Mendoza: UTC−3.
   assert.equal(new Date(L.mendozaMs({ dia: 10, mes: 1, anio: 2026, hora: 20, min: 20 })).toISOString(), "2026-01-10T23:20:00.000Z");
 });
+
+test("pronóstico de lluvia: suma las ventanas de 6 y 24 h desde la hora actual y toma el peor punto", () => {
+  const H = 3600000, ahora = Date.UTC(2027, 0, 15, 12, 30);
+  const t0 = Date.UTC(2027, 0, 15, 10);           // empieza 2 h antes: esas horas no cuentan
+  const seco = { punto: "Seco", t0, mm: Array(50).fill(0), prob: Array(50).fill(0) };
+  const mm = Array(50).fill(0); mm[0] = 30; mm[1] = 30;          // pasado: no cuenta
+  mm[6] = 2; mm[7] = 4; mm[8] = 3; mm[9] = 1;                    // 10 mm entre las 16 y las 20
+  const prob = Array(50).fill(10); prob[7] = 80;
+  const c = { t: ahora - 2 * H, puntos: [seco, { punto: "Lluvioso", t0, mm, prob }] };
+  const p = L.pronostico(c, ahora);
+  assert.equal(p.punto, "Lluvioso");
+  assert.deepEqual([p.mm1, p.mm6, p.mm24, p.nivel], [4, 10, 10, 1]);
+  assert.equal(p.t6, t0 + 6 * H);
+  assert.equal(p.tPico, t0 + 7 * H);
+  assert.equal(p.prob, 80);
+  assert.equal(p.viejo, false);
+  assert.equal(p.horas[0].t, Date.UTC(2027, 0, 15, 12));
+  assert.equal(p.horas.length, 48);
+  // Los cortes: 15 mm en 6 h o 25 en 24 h es «fuerte»; 5 en 6 h o 10 en 24 h, «posible».
+  assert.deepEqual([L.nivelLluvia(4.9, 9.9), L.nivelLluvia(5, 0), L.nivelLluvia(0, 10), L.nivelLluvia(15, 0), L.nivelLluvia(0, 25)], [0, 1, 1, 2, 2]);
+  // Pronóstico viejo y sin datos.
+  assert.equal(L.pronostico({ ...c, t: ahora - 7 * H }, ahora).viejo, true);
+  assert.equal(L.pronostico(null, ahora), null);
+  assert.equal(L.pronostico({ t: ahora, puntos: [] }, ahora), null);
+});

@@ -32,6 +32,7 @@ function base() {
     if (fn === "app_fotos" && b.conFotos) return ok({ fotos: [{ id: 5, med: 9, br: 8 }], gps: [] });
     if (fn === "app_cargar_foto") return ok({ guardada: true });
     if (fn === "app_lluvia" && b.conFotos) return ok({ fuente: "AEMSA", estaciones: [], lecturas: [] });
+    if (fn === "app_pronostico" && b.conFotos) return ok({ fuente: "Open-Meteo", t: 1, puntos: [] });
     return mal(404, "42883", "no existe");
   };
   return b;
@@ -149,12 +150,13 @@ test("fotos y ubicaciones: llegan con los datos, y si la base no las tiene la ap
   const b = base(), c = crear(b);
   await c.entrar(b.clave, "Técnico");
   let r = await c.actualizar();
-  assert.deepEqual([r.enLinea, r.datos.extras, r.datos.lluvia], [true, null, null]);
+  assert.deepEqual([r.enLinea, r.datos.extras, r.datos.lluvia, r.datos.pronostico], [true, null, null, null]);
   b.conFotos = true;
   r = await c.actualizar();
   assert.equal(r.datos.extras.fotos[0].id, 5);
   assert.equal(r.datos.lluvia.fuente, "AEMSA");
   assert.equal(r.datos.lluviaAhora.fuente, "AEMSA");
+  assert.equal(r.datos.pronostico.fuente, "Open-Meteo");
 });
 
 test("si el celular no tiene lugar, encolar avisa y no se pierde en silencio", async () => {

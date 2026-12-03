@@ -13,7 +13,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 // Roles que existen en Supabase.
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
+for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql", "05_pronostico.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
 await db.exec(`
   insert into bocas (br, lon, lat, progresiva_m, profundidad_m, nivel_critico_m, plan, monitoreada) values
     (1, -68.70, -32.90, 0, 5.00, 0.70, 'A', true),
@@ -45,7 +45,7 @@ test("las claves se generan legibles y sólo se guarda el hash", async () => {
 });
 
 test("desde internet no se leen ni se escriben las tablas", async () => {
-  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas", "fotos", "lluvia"]) {
+  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas", "fotos", "lluvia", "pronostico"]) {
     await falla(comoAnon(`select count(*) from ${t}`), /permission denied/);
   }
   await falla(comoAnon("insert into mediciones (cliente_id, br, medido_en, distancia_m, cargado_por) values (gen_random_uuid(), 1, now(), 1, 'x')"), /permission denied/);
@@ -190,4 +190,30 @@ test("lluvia: sólo con clave de sensor, ignora repetidas y lecturas raras, y la
   assert.deepEqual(r.map((x) => [Number(x.dia), Number(x.int)]), [[1.5, 0], [4.25, 18]]);
   assert.equal(l.lecturas.find((x) => x.est === "Las Violetas").dia, null);
   await falla(comoAnon("select app_lluvia($1)", [SENSOR]), /Clave incorrecta/);
+});
+
+test("pronóstico: lo carga la clave de sensor, no se repite en el mismo minuto, y la app lee la última corrida", async () => {
+  const SENSOR = await uno("select crear_clave('sensor', 'Recolector de pronóstico')");
+  const ini = Math.floor(Date.now() / 3600000) * 3600;
+  const puntos = [
+    { punto: "Guaymallén", lat: -32.89, lon: -68.74, inicio: ini, mm: [0, 1.25, 7, null, -2], prob: [5, 40, 90, null, 10] },
+    { punto: "Ciudad y Las Heras", lat: -32.89, lon: -68.845, inicio: ini, mm: [0, 0.4], prob: null },
+  ];
+  const q = "select app_cargar_pronostico($1, $2::jsonb)";
+  assert.equal((await comoAnon(q, [SENSOR, JSON.stringify(puntos)])).guardados, 2);
+  assert.equal((await comoAnon(q, [SENSOR, JSON.stringify(puntos)])).guardados, 0);
+  await falla(comoAnon(q, [CARGA, JSON.stringify(puntos)]), /Clave incorrecta/);
+  await falla(comoAnon(q, [SENSOR, JSON.stringify([{ ...puntos[0], inicio: ini - 3 * 86400 }])]), /hora de inicio/);
+  await falla(comoAnon(q, [SENSOR, JSON.stringify([{ ...puntos[0], mm: [] }])]), /1 a 96 horas/);
+  const p = await comoAnon("select app_pronostico($1)", [CARGA]);
+  assert.equal(p.fuente, "Open-Meteo");
+  assert.deepEqual(p.puntos.map((x) => x.punto), ["Ciudad y Las Heras", "Guaymallén"]);
+  const g = p.puntos[1];
+  assert.equal(g.t0, ini * 1000);
+  assert.deepEqual(g.mm.map(Number), [0, 1.3, 7, 0, 0]);   // redondeo a 0,1 mm; vacío y negativo → 0
+  assert.deepEqual(g.prob, [5, 40, 90, null, 10]);
+  assert.equal(p.puntos[0].prob, null);
+  await falla(comoAnon("select app_pronostico($1)", [SENSOR]), /Clave incorrecta/);
+  // Para repasar: sin corridas antes de esa hora no hay pronóstico.
+  assert.equal(await comoAnon("select app_pronostico($1, $2::timestamptz)", [CARGA, "2020-01-01T00:00:00Z"]), null);
 });
