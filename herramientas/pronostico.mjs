@@ -1,5 +1,5 @@
 // Recolector del pronóstico de lluvia: baja de Open-Meteo la lluvia hora por hora de las
-// próximas 48 h en tres puntos del Gran Mendoza y la guarda en la base (app_cargar_pronostico,
+// próximas 48 h en cuatro puntos del Gran Mendoza y la guarda en la base (app_cargar_pronostico,
 // base/05_pronostico.sql). Lo corre GitHub Actions cada hora (.github/workflows/pronostico.yml).
 //
 // Uso:  CLAVE=<clave de sensor> node herramientas/pronostico.mjs
@@ -8,6 +8,9 @@
 //
 // Open-Meteo: gratis, sin clave, licencia CC BY 4.0 (open-meteo.com). Los puntos son centros de
 // barrio genéricos, no ubicaciones de bocas. El modelo tiene celdas de ~10 km.
+// Luján va aparte porque su red (la municipal, que entrega en los puntos de vuelco de Maipú, y la de
+// Chacras y La Puntilla) llega a la Colectora Noreste por la cabecera, aguas arriba de todas las bocas:
+// lo que llueve ahí también las carga, con varias horas de demora (CONFIG.DEMORA_PUNTO_H en logica.js).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +20,7 @@ export const PUNTOS = [
   { punto: "Ciudad y Las Heras", lat: -32.89, lon: -68.845 },
   { punto: "Godoy Cruz y Maipú", lat: -32.95, lon: -68.81 },
   { punto: "Guaymallén", lat: -32.89, lon: -68.74 },
+  { punto: "Luján y Chacras", lat: -33.02, lon: -68.87 },
 ];
 const HORAS = 48;
 

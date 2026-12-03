@@ -1,5 +1,5 @@
 # Pronóstico de lluvia: cada hora baja de Open-Meteo la lluvia de las próximas 48 h
-# en tres puntos del Gran Mendoza y la guarda en la base (herramientas/pronostico.mjs,
+# en cuatro puntos del Gran Mendoza (incluye Luján) y la guarda en la base (herramientas/pronostico.mjs,
 # base/05_pronostico.sql). La app la muestra en el tablero de «Ver».
 #
 # Para que guarde:

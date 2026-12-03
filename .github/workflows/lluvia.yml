@@ -30,7 +30,8 @@ jobs:
     timeout-minutes: 3
     env:
       FUENTE: https://instantaneas.ingenieria-145.workers.dev/
-      ESTACIONES: '["Las Violetas", "Los Alamos", "Russell", "Isla Chica"]'
+      # Perdriel: la más cercana a Luján, cuya red llega a la colectora por la cabecera.
+      ESTACIONES: '["Las Violetas", "Los Alamos", "Russell", "Isla Chica", "Perdriel"]'
     steps:
       - uses: actions/checkout@v4
         with:

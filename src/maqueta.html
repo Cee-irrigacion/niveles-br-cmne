@@ -344,7 +344,7 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="c-pron" hidden>
       <h2>Lluvia pronosticada</h2>
-      <p class="baj">Próximas 48 horas sobre el Gran Mendoza. Cada barra es la lluvia de una hora, en el punto donde más llueve.</p>
+      <p class="baj">Próximas 48 horas sobre el Gran Mendoza y Luján, que también desagua a la colectora. Cada barra es la lluvia de una hora, en el punto donde más llueve.</p>
       <p class="proy" id="pron-txt"></p>
       <div id="pron-graf"></div>
       <p class="fuente" id="pron-fuente"></p>
@@ -396,7 +396,7 @@ dialog:modal{overscroll-behavior:contain}
         <li>Niveles críticos: AySAM, nota EI-8095-2026. Planes A y B: Resolución 1328/26 del DGI.</li>
         <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso, o más de 8 horas sin evento. Con un plan en marcha, se indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico.</li>
         <li>«Llegaría al crítico en…» es una proyección con las dos últimas mediciones. No es una medición ni un pronóstico.</li>
-        <li>La lluvia pronosticada es de Open-Meteo, un modelo con celdas de unos 10 km, y se actualiza cada hora. Avisa antes de una tormenta, pero no ve bien las tormentas puntuales: no reemplaza las rondas.</li>
+        <li>La lluvia pronosticada es de Open-Meteo, un modelo con celdas de unos 10 km, y se actualiza cada hora. Avisa antes de una tormenta, pero no ve bien las tormentas puntuales: no reemplaza las rondas. Incluye Luján: su red llega a la colectora por la cabecera y lo que llueve ahí carga las bocas varias horas después.</li>
         <li id="pie-modo">Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
       </ul>
       <div class="fila-btn" id="pie-salir" hidden style="margin-top:10px"><button type="button" class="btn chi" id="salir">Salir (cambiar de clave o de persona)</button></div>
@@ -740,7 +740,8 @@ function renderTitular(R, t) {
   // Lluvia pronosticada: anticipar una ronda antes de que empiece.
   if (pr && !pr.viejo && pr.nivel) pend.push({ e: "atencion", txt: (pr.nivel === 2 ? "Lluvia fuerte pronosticada: " : "Lluvia posible: ") + fMm(pr.mm6) + " mm en 6 h" +
     (pr.mm24 > pr.mm6 ? " y " + fMm(pr.mm24) + " en 24 h" : "") + " desde " + fCuando(pr.t6, t) + " (cerca de " + pr.punto + (pr.prob != null ? ", " + pr.prob + " % de probabilidad" : "") + "). " +
-    (pr.t6 <= t ? "Conviene medir las bocas ahora." : "Conviene tener una ronda de medición antes de esa hora.") });
+    (pr.demora ? "Lo que llueve ahí llega a las bocas entre " + pr.demora[0] + " y " + pr.demora[1] + " h después: conviene una ronda antes y seguir midiendo durante esas horas."
+      : pr.t6 <= t ? "Conviene medir las bocas ahora." : "Conviene tener una ronda de medición antes de esa hora.") });
   pend.sort((a, b) => L.GRAVEDAD[b.e] - L.GRAVEDAD[a.e]);
 
   // ---- Margen de cada boca
@@ -1132,7 +1133,8 @@ function renderPronostico(t) {
   $("#pron-txt").innerHTML = pr.viejo ? "<b>El pronóstico no se actualizó desde hace " + esc(fEdad(pr.edadH * 60).replace(/^hace /, "")) + ".</b> Puede que la tarea que lo baja haya fallado: no lo uses para decidir."
     : pr.total < 0.5 ? "<b>No se pronostica lluvia en las próximas 48 horas.</b>"
     : "<b>" + rot + ".</b> Lo más lluvioso: " + fMm(pr.mm6) + " mm en 6 h desde " + esc(fCuando(pr.t6, t)) + (pr.mm24 > pr.mm6 ? " (" + fMm(pr.mm24) + " mm en 24 h)" : "") +
-      ", cerca de " + esc(pr.punto) + (pr.prob != null ? ", con " + pr.prob + " % de probabilidad" : "") + ". La hora más lluviosa: " + fMm(pr.mm1) + " mm, " + esc(fCuando(pr.tPico, t)) + ".";
+      ", cerca de " + esc(pr.punto) + (pr.prob != null ? ", con " + pr.prob + " % de probabilidad" : "") +
+      (pr.demora ? " (lo que llueve ahí llega a las bocas entre " + pr.demora[0] + " y " + pr.demora[1] + " h después)" : "") + ". La hora más lluviosa: " + fMm(pr.mm1) + " mm, " + esc(fCuando(pr.tPico, t)) + ".";
   // Barras: una por hora; la escala llega por lo menos a 4 mm para que una llovizna no parezca un diluvio.
   const W = 340, H = 120, ml = 26, mr = 6, mt = 12, mb = 26, n = pr.horas.length;
   const top = Math.max(4, Math.ceil(Math.max(...pr.horas.map(h => h.mm)) / 2) * 2), bw = (W - ml - mr) / Math.max(n, 1);

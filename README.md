@@ -35,7 +35,7 @@ Sólo código. **No se publican** las mediciones, el catastro de bocas del opera
 | `base/03_fotos.sql` | Fotos de las mediciones (dentro de la base, detrás de la clave) y distancia del celular a la boca en la planilla |
 | `base/04_lluvia.sql` | Lluvia de estaciones de AEMSA (tabla, clave de tipo «sensor» y funciones). Sólo con autorización de AEMSA |
 | `base/05_pronostico.sql` | Pronóstico de lluvia de Open-Meteo: cada corrida queda guardada (registro para comparar con los niveles) |
-| `herramientas/pronostico.mjs` y `.github/workflows/pronostico.yml` | Recolector del pronóstico: cada hora baja la lluvia de las próximas 48 h en tres puntos del Gran Mendoza |
+| `herramientas/pronostico.mjs` y `.github/workflows/pronostico.yml` | Recolector del pronóstico: cada hora baja la lluvia de las próximas 48 h en cuatro puntos del Gran Mendoza, Luján incluido |
 | `.github/workflows/lluvia.yml` | Recolector de lluvia cada 10 min. Apagado hasta que la variable `AEMSA_AUTORIZADO` valga `si` |
 | `pruebas/conexion.test.mjs` | Pruebas de la conexión y la cola sin señal |
 | `herramientas/semilla_sql.mjs` | Arma el SQL de la carga inicial a partir de los datos de trabajo |

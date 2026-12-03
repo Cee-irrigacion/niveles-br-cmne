@@ -25,6 +25,9 @@
     LLUVIA_FUERTE: { mm6: 15, mm24: 25 },   // «Lluvia fuerte»: 15 mm en 6 h o 25 mm en 24 h
     PRONOSTICO_H: 48,                       // horas hacia adelante que se miran
     PRONOSTICO_VIEJO_H: 6,                  // un pronóstico de hace más de 6 h no se usa para avisar
+    // SUPUESTO: horas que tarda en llegar a las bocas lo que llueve en un punto lejano (el resto llega en menos de 3 h).
+    // Luján entra por la cabecera después de ~24 km de colectores: ~8 h con el caudal de tiempo seco, menos en tormenta.
+    DEMORA_PUNTO_H: { "Luján y Chacras": [4, 9] },
   };
 
   /* "0,85" · "0.85" · " 0,85 m" → 0.85 · vacío → null · cualquier otra cosa → NaN */
@@ -238,7 +241,7 @@
      t0 = hora de mm[0] (ms) y una posición por hora. Sólo se miran las horas desde la actual
      hasta CONFIG.PRONOSTICO_H más adelante.
      Devuelve {nivel 0/1/2, mm1, mm6, mm24, t6 (primera hora con lluvia de las 6 h más lluviosas), tPico (hora más lluviosa),
-     punto (el de más lluvia), prob (probabilidad máxima de esas 6 h), total, edadH, viejo,
+     punto (el de más lluvia), demora ([min, max] horas hasta las bocas, si es un punto lejano), prob (probabilidad máxima de esas 6 h), total, edadH, viejo,
      horas: [{t, mm, prob}] con lo máximo de todos los puntos en cada hora} o null si no hay datos. */
   function pronostico(corrida, ahora) {
     if (!corrida || !corrida.puntos || !corrida.puntos.length) return null;
@@ -277,7 +280,7 @@
     const red = (x) => Math.round(x * 10) / 10;
     const edadH = (ahora - corrida.t) / H;
     return { nivel: peor.nivel, mm1: red(peor.mm1), mm6: red(peor.mm6), mm24: red(peor.mm24), t6: peor.t6, tPico: peor.tPico,
-      punto: peor.punto, prob: peor.prob, total: red(peor.total), edadH, viejo: edadH > CONFIG.PRONOSTICO_VIEJO_H,
+      punto: peor.punto, demora: CONFIG.DEMORA_PUNTO_H[peor.punto] || null, prob: peor.prob, total: red(peor.total), edadH, viejo: edadH > CONFIG.PRONOSTICO_VIEJO_H,
       horas: Object.keys(comb).map(Number).sort((a, b) => a - b).map((t) => ({ t, mm: red(comb[t].mm), prob: comb[t].prob })) };
   }
   function nivelLluvia(mm6, mm24) {

@@ -223,4 +223,8 @@ test("pronóstico de lluvia: suma las ventanas de 6 y 24 h desde la hora actual 
   assert.equal(L.pronostico({ ...c, t: ahora - 7 * H }, ahora).viejo, true);
   assert.equal(L.pronostico(null, ahora), null);
   assert.equal(L.pronostico({ t: ahora, puntos: [] }, ahora), null);
+  // Un punto lejano trae la demora hasta las bocas; los cercanos, no.
+  assert.equal(p.demora, null);
+  const lujan = L.pronostico({ t: ahora, puntos: [seco, { punto: "Luján y Chacras", t0, mm, prob }] }, ahora);
+  assert.deepEqual(lujan.demora, L.CONFIG.DEMORA_PUNTO_H["Luján y Chacras"]);
 });

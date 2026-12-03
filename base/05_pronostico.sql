@@ -9,7 +9,7 @@
 -- modelo de ~10 km: no ve bien las tormentas puntuales.
 --
 -- Cada hora el recolector (.github/workflows/pronostico.yml) guarda una
--- «corrida»: la lluvia hora por hora de las próximas 48 h en tres puntos.
+-- «corrida»: la lluvia hora por hora de las próximas 48 h en cada punto (hasta 10).
 -- Usa una clave de tipo «sensor» (puede ser la misma del recolector de
 -- lluvia de AEMSA). Nada se borra: queda el registro de cada pronóstico.
 -- =====================================================================
