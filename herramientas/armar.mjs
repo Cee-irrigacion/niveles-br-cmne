@@ -33,14 +33,20 @@ const completa = (html, titulo, app) => [
   "<head>",
   '<meta charset="utf-8">',
   '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
-  '<meta name="theme-color" content="#0A2740">',
+  // Claro y oscuro: la página los maneja con sus colores (Modern Web Guidance: dark-mode, browser-ui-theming).
+  '<meta name="color-scheme" content="light dark">',
+  '<meta name="theme-color" content="#0A2740" media="(prefers-color-scheme: light)">',
+  '<meta name="theme-color" content="#071A2B" media="(prefers-color-scheme: dark)">',
+  // La letra sigue el tamaño elegido en el celular (sin font-size fijo en :root; todo en rem).
+  '<meta name="text-scale" content="scale">',
   '<meta name="robots" content="noindex">',
   "<title>" + titulo + "</title>",
-  ...(app ? ['<link rel="manifest" href="manifest.webmanifest">', '<link rel="icon" href="icono.svg" type="image/svg+xml">', '<link rel="apple-touch-icon" href="icono.svg">', '<meta name="apple-mobile-web-app-capable" content="yes">'] : []),
+  ...(app ? ['<link rel="manifest" href="manifest.webmanifest">', '<link rel="icon" href="icono.svg" type="image/svg+xml">', '<link rel="apple-touch-icon" href="apple-touch-icon.png">', '<meta name="apple-mobile-web-app-capable" content="yes">'] : []),
   "<style>[hidden]{display:none!important}img{max-width:100%}</style>",
   "</head>",
   "<body>",
-  html,
+  // El <title> y la marca para el artifact que trae maqueta.html van en <head>, no en el cuerpo.
+  html.replace(/^<title>[^<]*<\/title>\n<meta name="claude:viewport-fit-sides"[^>]*>\n/, ""),
   "</body>",
   "</html>",
   "",
@@ -57,19 +63,29 @@ const real = (conexion) => armar({
 });
 const conexion = JSON.parse(leer("conexion.json"));
 const quitarMaqueta = (h) => h.replace('<span class="maq" id="modo">Maqueta</span>', '<span class="maq" id="modo">Conectando…</span>');
-// Página, service worker (para abrir sin señal), manifiesto (para instalarla) e ícono.
+// Página, service worker (para abrir sin señal), manifiesto (para instalarla) e íconos.
+// Los PNG salen de src/icono.svg (192, 512, uno «maskable» con margen y el de iPhone, que no acepta SVG).
+const PNGS = ["icono-192.png", "icono-512.png", "icono-maskable-512.png", "apple-touch-icon.png"];
 function app(carpeta, pagina, conex, titulo) {
   const html = completa(quitarMaqueta(real(conex)), titulo, true);
   escribir(carpeta + "/" + (pagina === "./" ? "index.html" : pagina.slice(2)), html);
-  const huella = crypto.createHash("sha1").update(html).update(leer("src/sw.js")).update(leer("src/icono.svg")).digest("hex").slice(0, 12);
+  const h = crypto.createHash("sha1").update(html).update(leer("src/sw.js")).update(leer("src/icono.svg"));
+  for (const png of PNGS) h.update(fs.readFileSync(path.join(RAIZ, "src", png)));
+  const huella = h.digest("hex").slice(0, 12);
   escribir(carpeta + "/sw.js", leer("src/sw.js").replace("\"__VERSION__\"", JSON.stringify(huella)).replace("\"__PAGINA__\"", JSON.stringify(pagina)));
   escribir(carpeta + "/icono.svg", leer("src/icono.svg"));
+  for (const png of PNGS) { fs.copyFileSync(path.join(RAIZ, "src", png), path.join(RAIZ, carpeta, png)); console.log("copiado", carpeta + "/" + png); }
   escribir(carpeta + "/manifest.webmanifest", JSON.stringify({
     name: "Niveles en bocas de registro · CMNE", short_name: "Niveles BR", lang: "es",
     description: "Carga y visor de niveles en las bocas de registro de la Colectora Máxima Noreste.",
-    start_url: pagina, scope: "./", display: "standalone", orientation: "portrait",
+    id: "./", start_url: pagina, scope: "./", display: "standalone", orientation: "portrait",
     background_color: "#0A2740", theme_color: "#0A2740",
-    icons: [{ src: "icono.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+    icons: [
+      { src: "icono.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+      { src: "icono-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "icono-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "icono-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   }, null, 2) + "\n");
 }
 app("docs", "./", conexion, "Niveles BR · CMNE");

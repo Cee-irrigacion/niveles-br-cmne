@@ -10,7 +10,7 @@
 const VERSION = "__VERSION__";
 const CACHE = "niveles-br-" + VERSION;
 const PAGINA = "__PAGINA__";   // "./" en el sitio publicado; "./app.html" en la prueba local
-const ARCHIVOS = [PAGINA, "./manifest.webmanifest", "./icono.svg"];
+const ARCHIVOS = [PAGINA, "./manifest.webmanifest", "./icono.svg", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
 const ESPERA_MS = 4000;
 
 self.addEventListener("install", (ev) => {
