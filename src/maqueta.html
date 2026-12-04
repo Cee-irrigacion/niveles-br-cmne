@@ -753,8 +753,8 @@ function renderTitular(R, t) {
       pend.push({ e: "atencion", txt: pedido ? "Autorizar o rechazar el Plan B: pedido a las " + desde + (ahora ? ", " + fEdad((t - Pk.desde) / 60000) : "") + "." : "Plan B autorizado a las " + desde + ": falta cargar que se encendió la motobomba." });
     } else if (enEvento && enCrit.length) {
       es = "critico"; ico = ICO.critico; pil = k === "A" ? "Activar" : "Pedirlo";
-      det = sit + ".";
-      pend.push({ e: "critico", txt: k === "A" ? "Activar el Plan A (derivación al predio Oltra): " + sit + "." : "Pedir la autorización del Plan B al Subdelegado del Río Mendoza: " + sit + "." });
+      // Qué boca está en crítico ya lo dice el estado general: acá no se repite.
+      pend.push({ e: "critico", txt: k === "A" ? "Activar el Plan A (Ramo 12 → predio Oltra)." : "Pedir la autorización del Plan B al Subdelegado del Río Mendoza." });
     }
     fija();
     return '<div class="plc e-' + es + '"><div class="plc-cab"><b>Plan ' + k + '</b><span class="pill pl-est e-' + es + '">' + ico + esc(pil) + "</span></div>" +
