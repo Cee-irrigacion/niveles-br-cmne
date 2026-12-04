@@ -1,8 +1,13 @@
 # Lluvia en las estaciones de la Dirección de Contingencias Climáticas (DCC, Gobierno de Mendoza):
-# cada 10 minutos lee durante 9 minutos, una vez por minuto, el feed público de la DCC
+# lee una vez por minuto el feed público de la DCC
 # (agrometeo.mendoza.gov.ar/api/todas_instantaneas.json, ofrecido «para consumo externo»)
 # y guarda las cinco estaciones más cercanas a la colectora (herramientas/contingencias.mjs,
 # base/07_contingencias.sql). Son las mismas estaciones que se leen de AEMSA.
+#
+# GitHub larga las tareas programadas con mucho atraso (el 04/12/2026, cada 50 a 60 minutos aunque
+# se pidan cada 10). Por eso cada corrida lee 55 minutos seguidos y guarda cada 10, y se pide una
+# cada 15 minutos: con «concurrency» siempre hay una corriendo y otra esperando, sin huecos.
+# Las que esperan y quedan reemplazadas por una más nueva figuran como «cancelled»: es normal.
 #
 # Usa la misma clave de sensor que el recolector de AEMSA (secret CLAVE_SENSOR_LLUVIA).
 # Mientras falte base/07_contingencias.sql en Supabase, avisa y termina sin error.
@@ -10,7 +15,7 @@ name: Lluvia de Contingencias
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,20 +28,21 @@ concurrency:
 jobs:
   estaciones:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 62
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           sparse-checkout: |
             conexion.json
             herramientas/contingencias.mjs
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
       - name: Leer las estaciones de la DCC y guardar en la base
         env:
           CLAVE: ${{ secrets.CLAVE_SENSOR_LLUVIA }}
+          VUELTAS: 55
         run: node herramientas/contingencias.mjs estaciones

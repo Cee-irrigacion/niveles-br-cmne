@@ -289,3 +289,19 @@ test("pronóstico oficial de Contingencias: marca las tormentas del oasis norte,
   assert.equal(L.pronosticoOficial(null, ahora), null);
   assert.equal(L.pronosticoOficial({ dias: [{ fecha: "2026-12-01", texto: "x" }] }, ahora), null);
 });
+
+test("planilla en CSV: punto y coma, comillas, acentos y textos que parecen fórmulas", () => {
+  const txt = L.csv(["Fecha", "Δ (m)", "Observaciones"], [
+    ["10/01/2026", "-0,12", "Agua; espuma"],
+    ["10/01/2026", "0,30", '=HIPERVINCULO("x")'],
+    ["10/01/2026", "1,00", "-tapa rota"],
+    ["10/01/2026", "0,50", null],
+  ]);
+  assert.ok(txt.startsWith("﻿Fecha;Δ (m);Observaciones\r\n"));
+  const filas = txt.slice(1).split("\r\n");
+  assert.equal(filas[1], '10/01/2026;-0,12;"Agua; espuma"');
+  assert.equal(filas[2], "10/01/2026;0,30;\"'=HIPERVINCULO(\"\"x\"\")\"");
+  assert.equal(filas[3], "10/01/2026;1,00;'-tapa rota");
+  assert.equal(filas[4], "10/01/2026;0,50;");
+  assert.equal(filas[5], "");
+});

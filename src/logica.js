@@ -513,7 +513,19 @@
     return { rondas, avisos, problemas };
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, pronosticoOficial, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes };
+  // Tabla → CSV que Excel en castellano abre directo: «;» entre columnas, BOM para los acentos, fin de línea de
+  // Windows. Los números ya vienen con coma. Un texto que empieza como fórmula (=, +, @, o - sin ser número)
+  // lleva un apóstrofo adelante, para que Excel no lo ejecute (las observaciones las escribe cualquiera).
+  function csv(columnas, filas) {
+    const campo = (v) => {
+      let s = v == null ? "" : String(v);
+      if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && !/^-\d+(,\d+)?$/.test(s))) s = "'" + s;
+      return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    return "﻿" + [columnas].concat(filas).map((f) => f.map(campo).join(";")).join("\r\n") + "\r\n";
+  }
+
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, pronosticoOficial, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes, csv };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

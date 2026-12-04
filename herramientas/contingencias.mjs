@@ -7,7 +7,8 @@
 // Estaciones: lee el feed público todas_instantaneas.json, el que el sitio ofrece «para consumo externo»
 // (los servicios por estación son de uso exclusivo del sitio oficial: no se usan). El feed trae sólo el
 // último registro de cada estación, y las estaciones registran cada 1 o 2 minutos; por eso se lee una vez
-// por minuto durante VUELTAS minutos. Se guardan todos los registros con lluvia y el último de cada estación.
+// por minuto durante VUELTAS minutos (hasta 60) y se guarda cada 10. Se guardan todos los registros con
+// lluvia y el último de cada estación.
 // El campo «precipitacion» no dice qué mide (lo acumulado en la hora o lo de ese registro, según el equipo):
 // se guarda tal cual.
 //
@@ -76,17 +77,25 @@ async function principal(que) {
     return guardar("app_cargar_pronostico_oficial", { p_dias: d }, "base/07_contingencias.sql");
   }
   if (que === "estaciones") {
-    const vueltas = Math.max(1, Math.min(9, Number(process.env.VUELTAS) || 9)), leidos = [];
+    // GitHub larga las tareas programadas con mucho atraso (cada 50 a 60 min en vez de cada 10): por eso cada
+    // corrida lee casi una hora seguida y guarda cada TANDA vueltas, para no perder lo leído si se corta.
+    const vueltas = Math.max(1, Math.min(60, Number(process.env.VUELTAS) || 9)), TANDA = 10;
+    let leidos = [];
     for (let i = 0; i < vueltas; i++) {
       if (i) await new Promise((r) => setTimeout(r, 60000));
       try { leidos.push(...elegir(await bajar("todas_instantaneas.json"))); }
       catch (e) { console.log("::warning::Vuelta " + (i + 1) + ": " + e.message); }
+      if ((i + 1) % TANDA && i < vueltas - 1) continue;
+      const l = resumir(leidos);
+      leidos = [];
+      if (!l.length) { console.log("::warning::Tanda hasta la vuelta " + (i + 1) + ": no se pudo leer ninguna estación."); continue; }
+      console.log("Vuelta " + (i + 1) + " · registros: " + l.length + " (" + l.filter((r) => Number(String(r.mm).replace(",", ".")) > 0).length + " con lluvia) · " +
+        l.map((r) => r.nombre + " " + r.t.slice(11, 16) + " " + r.mm).join(", "));
+      // Si la base no responde una vez, se avisa y se sigue leyendo (la corrida igual termina en error).
+      try { await guardar("app_cargar_lluvia_dcc", { p_lecturas: l }, "base/07_contingencias.sql"); }
+      catch (e) { console.log("::warning::No se pudo guardar la tanda: " + e.message); process.exitCode = 1; }
     }
-    const l = resumir(leidos);
-    if (!l.length) { console.log("::warning::No se pudo leer ninguna estación."); return; }
-    console.log("Registros: " + l.length + " (" + l.filter((r) => Number(String(r.mm).replace(",", ".")) > 0).length + " con lluvia) · " +
-      l.map((r) => r.nombre + " " + r.t.slice(11, 16) + " " + r.mm).join(", "));
-    return guardar("app_cargar_lluvia_dcc", { p_lecturas: l }, "base/07_contingencias.sql");
+    return;
   }
   throw new Error("Uso: node herramientas/contingencias.mjs estaciones|pronostico");
 }

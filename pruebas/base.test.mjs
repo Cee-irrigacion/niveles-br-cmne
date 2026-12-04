@@ -318,3 +318,23 @@ test("motobomba encendida: con clave de carga sólo entra con la foto del clorin
   // Se puede volver a correr.
   await db.exec(fs.readFileSync(path.join(RAIZ, "base", "08_foto_novedad.sql"), "utf8"));
 });
+
+test("comparar lluvia: AEMSA contra la DCC, con las dos formas de sumar la DCC y nombres con o sin acento", async () => {
+  await db.exec(`
+    insert into lluvia (estacion, leido_en, acumulado_dia_mm, intensidad_mm_h) values
+      ('Russell', '2026-12-05 10:00-03', 0, 0), ('Russell', '2026-12-05 11:00-03', 3.2, 6), ('Russell', '2026-12-05 12:00-03', 5, 1),
+      ('Los Alamos', '2026-12-05 12:00-03', 1.4, 0);
+    insert into lluvia_dcc (estacion_id, estacion, leido_en, precipitacion_mm) values
+      (14, 'Russell', '2026-12-05 10:30-03', 1), (14, 'Russell', '2026-12-05 10:45-03', 2),
+      (14, 'Russell', '2026-12-05 11:10-03', 1.5), (14, 'Russell', '2026-12-05 11:40-03', 3), (14, 'Russell', '2026-12-05 12:30-03', 0),
+      (32, 'Los Álamos', '2026-12-05 11:00-03', 1.2),
+      (16, 'Las Violetas', '2026-12-04 23:59-03', 9);`);
+  const filas = (await db.query(fs.readFileSync(path.join(RAIZ, "herramientas", "comparar_lluvia.sql"), "utf8"))).rows;
+  const r = filas.find((x) => x.estacion === "Russell");
+  assert.deepEqual([+r.aemsa_dia_mm, +r.dcc_suma_registros_mm, +r.dcc_suma_max_hora_mm, r.registros_con_lluvia, r.primera_lluvia, r.ultima_lluvia],
+    [5, 7.5, 5, 4, "10:30", "11:40"]);
+  const a = filas.find((x) => x.estacion === "Los Álamos");
+  assert.deepEqual([+a.aemsa_dia_mm, +a.dcc_suma_registros_mm], [1.4, 1.2]);
+  // Fuera del período (el 04/12) no aparece.
+  assert.equal(filas.length, 2);
+});

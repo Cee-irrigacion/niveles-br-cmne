@@ -410,7 +410,10 @@ dialog:modal{overscroll-behavior:contain}
     <section class="card">
       <div class="ficha-cab">
         <div><h2>Planilla de mediciones</h2><p>Mismas columnas que la planilla de DIRCAS. Niveles en metros, medidos desde la tapa.</p></div>
-        <span class="copia"><button type="button" class="btn chi" id="copiar-planilla">Copiar tabla</button><span class="copia-st" role="status"></span></span>
+        <span class="copia">
+          <span class="copia"><button type="button" class="btn chi" id="copiar-planilla">Copiar tabla</button><span class="copia-st" role="status"></span></span>
+          <span class="copia"><button type="button" class="btn chi" id="bajar-planilla">Descargar para Excel</button><span class="copia-st" role="status"></span></span>
+        </span>
       </div>
       <div class="tabla" id="planilla" tabindex="0" role="region" aria-label="Planilla de mediciones"></div>
     </section>
@@ -1281,6 +1284,20 @@ $("#copiar-planilla").addEventListener("click", ev => {
   const txt = [COLS.join("\t")].concat(filasPlanilla().map(x => x.c.join("\t"))).join("\n"), b = ev.currentTarget;
   const listo = ok => avisarCopia(b, ok ? "Tabla copiada" : "No se pudo copiar", ok);
   try { navigator.clipboard.writeText(txt).then(() => listo(true), () => listo(false)); } catch (e) { listo(false); }
+});
+// Archivo .csv con las mismas columnas (Excel lo abre directo; ver Logica.csv).
+$("#bajar-planilla").addEventListener("click", ev => {
+  const b = ev.currentTarget, f = filasPlanilla();
+  if (!f.length) { avisarCopia(b, "No hay mediciones para descargar", false); return; }
+  try {
+    const hoy = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    const url = URL.createObjectURL(new Blob([L.csv(COLS, f.map(x => x.c))], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "Niveles_BR_CMNE_" + hoy + ".csv";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    avisarCopia(b, "Planilla descargada", true);
+  } catch (e) { avisarCopia(b, "No se pudo descargar", false); }
 });
 
 /* ============================ VISTA VER ============================ */
