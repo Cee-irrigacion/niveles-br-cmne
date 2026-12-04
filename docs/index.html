@@ -154,6 +154,7 @@ details.mas summary{cursor:pointer;font-size:.8438rem;color:var(--inst);font-wei
 .pozo .cm.chico{font-size:clamp(1.0625rem,.75rem + 1.8vw,1.375rem);line-height:1.5}
 .pozo .sub{font-size:.6875rem;color:var(--txt-2);line-height:1.2;margin-bottom:3px}
 .pozo .pill{white-space:normal;justify-content:center}
+.img-sit{margin-top:10px}
 .pl-est{text-transform:uppercase;letter-spacing:.04em;font-size:.75rem;font-weight:750}
 .pozo .nom{font-weight:650;font-size:.9375rem}
 .pozo .plan{font-size:.6875rem;color:var(--txt-3)}
@@ -238,6 +239,7 @@ tr.anul td{text-decoration:line-through;color:var(--txt-3)}
 .btn.chi{min-height:36px;padding:6px 10px;font-size:.7812rem}
 .fila-btn{display:flex;gap:8px;flex-wrap:wrap}
 .fila-btn .btn{flex:1 1 140px}
+.btn svg{width:1.125rem;height:1.125rem;flex:none}
 
 /* Carga */
 .campo-l{display:flex;flex-direction:column;gap:4px;font-size:.7812rem;color:var(--txt-2);min-width:0}
@@ -1440,6 +1442,7 @@ function renderTitular(R, t) {
   const pend = [];
   (enEvento ? vivos : []).filter(r => r.estado === "desborde").forEach(r => pend.push({ e: "desborde", txt: nom(r) + " desborda: agua en la vía pública. Cargá la novedad y avisá al grupo." }));
   const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
+  const planesImg = {};
   const tarjeta = k => {
     const bocas = R.filter(r => r.boca.plan === k), vb = bocas.filter(r => r.ultima && !r.viejo);
     const enCrit = vb.filter(r => r.estado === "critico" || r.estado === "desborde"), cerca = vb.filter(r => r.estado === "atencion");
@@ -1448,6 +1451,7 @@ function renderTitular(R, t) {
     const cau = k === "B" && Pk.caudal != null ? ", " + fNum(Pk.caudal) + " l/s" + (Pk.rpm != null ? " a " + fNum(Pk.rpm) + " rpm" : "") : "";
     // Activado (rojo) o No activado (verde). Con un evento abierto, además: pedido o autorizado (ámbar) y «Activar» (rojo).
     let es = "normal", ico = ICO.ok, pil = "No activado", det = "";
+    const fija = () => { planesImg[k] = { es, pil }; };
     if (Pk.estado === "activo") {
       es = "critico"; ico = ICO_MARCHA; pil = "Activado";
       det = (k === "A" ? "Derivando" : "Motobomba encendida") + " desde las " + desde + cau + ".";
@@ -1468,6 +1472,7 @@ function renderTitular(R, t) {
       det = sit + ".";
       pend.push({ e: "critico", txt: k === "A" ? "Activar el Plan A (derivación al predio Oltra): " + sit + "." : "Pedir la autorización del Plan B al Subdelegado del Río Mendoza: " + sit + "." });
     }
+    fija();
     return '<div class="plc e-' + es + '"><div class="plc-cab"><b>Plan ' + k + '</b><span class="pill pl-est e-' + es + '">' + ico + esc(pil) + "</span></div>" +
       '<span class="que">' + (k === "A" ? "Derivación al predio Oltra por el Ramo 12" : "Motobomba al Canal Pescara") + "</span>" +
       '<span class="disp">Lo dispara' + (bocas.length > 1 ? "n " : " ") + esc(lista(bocas.map(nom))) + "</span>" +
@@ -1503,6 +1508,7 @@ function renderTitular(R, t) {
   const rotGral = e === "normal" ? "Funcionamiento normal" : e === "sindato" ? "Sin medición reciente" : L.ROTULO[e];
   if (ahora && ultimoAnuncio !== null && ultimoAnuncio !== rotGral) avisar("Situación general: " + rotGral + (txt ? ". " + txt : "."));
   if (ahora) ultimoAnuncio = rotGral;
+  SIT = { R, t, ahora, e, rot: rotGral, txt, tUlt, hechos: hechos.map(h => ({ txt: h.txt, mal: !!h.mal })), planes: planesImg };
   el.innerHTML =
     (ahora ? "" : '<p class="aviso repaso">Repaso del registro: ' + fFecha(t) + " a las " + fHora(t) + ". No es la situación de hoy.</p>") +
     '<div class="sit e-' + e + '"><div class="sit-cab"><div class="sit-ico">' + ICO[e] + "</div><div>" +
@@ -1513,8 +1519,12 @@ function renderTitular(R, t) {
     // Sin evento y sin nada que hacer no se muestra la caja: menos ruido en tiempo normal.
     (pend.length || enEvento ? '<div class="pend"><h3>' + (ahora ? "Qué hay que hacer" : "Lo que estaba pendiente") + "</h3>" +
     (pend.length ? "<ol>" + pend.map(p => '<li class="e-' + p.e + '">' + ICO[p.e] + "<span>" + esc(p.txt) + "</span></li>").join("") + "</ol>"
-      : '<p class="nada e-normal">' + ICO.ok + "<span>Nada pendiente.</span></p>") + "</div>" : "");
+      : '<p class="nada e-normal">' + ICO.ok + "<span>Nada pendiente.</span></p>") + "</div>" : "") +
+    '<div class="fila-btn img-sit"><button type="button" class="btn" data-img="sit">' + ICO_IMG + 'Imagen para WhatsApp</button><span class="copia-st" role="status"></span></div>';
+  prepararImagen("sit");
 }
+
+$("#titular").addEventListener("click", ev => { const b = ev.target.closest("[data-img]"); if (b) compartirImagen(b); });
 
 /* ============================ MOMENTOS ============================ */
 function renderMomentos() {
@@ -1524,6 +1534,141 @@ function renderMomentos() {
   h += '<button class="chip" data-m="ahora" aria-pressed="' + (est.momento === "ahora") + '">Ahora</button>';
   const c = $("#momentos"); c.innerHTML = h;
   const a = $('[aria-pressed="true"]', c); if (a) c.scrollLeft = Math.max(0, a.offsetLeft - c.clientWidth / 2 + a.offsetWidth / 2);
+}
+
+/* ============================ IMAGEN PARA WHATSAPP ============================ */
+// Una imagen PNG de las bocas (al enviar una ronda) o de la situación general (en «Ver»), para mandar al grupo.
+// Se arma como SVG con los colores del tema claro (se ve igual en cualquier celular) y se pasa a PNG con canvas.
+// Se prepara apenas cambia la pantalla, así el toque comparte en el acto: Safari no deja compartir si antes hay que esperar.
+const ICO_IMG = SVG_A + '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>';
+const IMG_W = 1080, IMG_M = 48;
+const IMG_COL = { normal: ["#1F9D6B", "#12704B", "#E8F5EF"], atencion: ["#E0A82E", "#7A5200", "#FCF4E2"], critico: ["#CE3B3B", "#A82424", "#FBEAEA"],
+  desborde: ["#7B1E3A", "#7B1E3A", "#F5E6EC"], sindato: ["#98A5B3", "#55697A", "#EEF2F6"] };
+const IMG_ESTILO = "<style>svg{--txt:#0F1F2C;--txt-2:#55697A;--txt-3:#5B6B7B}" +
+  Object.entries(IMG_COL).map(([k, c]) => ".e-" + k + "{--c:" + c[0] + "}").join("") +
+  ".s-fondo{fill:#EEF2F6}.s-pared{stroke:#55697A}.s-crit{stroke:#CE3B3B}.s-txt2{fill:#55697A}.s-txt3{fill:#5B6B7B}.f-est{fill:var(--c)}.st-est{stroke:var(--c)}" +
+  "text{font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif}</style>";
+const IMG = { sit: null, ronda: null }, IMG_LISTA = { sit: null, ronda: null };
+let SIT = null;
+// Parte un texto en renglones de hasta «max» letras (aproximado: SVG no corta solo).
+function imgLineas(txt, max) {
+  const out = []; let l = "";
+  String(txt || "").split(/\s+/).filter(Boolean).forEach(w => { if (l && (l + " " + w).length > max) { out.push(l); l = w; } else l = l ? l + " " + w : w; });
+  if (l) out.push(l);
+  return out;
+}
+const imgTxt = (x, y, txt, tam, color, extra) => '<text x="' + x + '" y="' + y + '" font-size="' + tam + '" fill="' + color + '"' + (extra || "") + ">" + esc(txt) + "</text>";
+function imgCabecera(sub) {
+  return '<rect width="' + IMG_W + '" height="176" fill="#0A2740"/>' +
+    imgTxt(IMG_M, 58, "DEPARTAMENTO GENERAL DE IRRIGACIÓN · DIRCAS", 22, "#B9CDDD", ' font-weight="600" letter-spacing="1.5"') +
+    imgTxt(IMG_M, 112, "Niveles en bocas de registro", 46, "#FFFFFF", ' font-weight="700"') +
+    imgTxt(IMG_M, 152, sub, 26, "#B9CDDD");
+}
+// Las bocas, una al lado de la otra, como en el esquema de «Ver». bs: [{r, e, gris}]
+function imgBocas(bs, y0) {
+  const n = bs.length, gap = 20, w = (IMG_W - 2 * IMG_M - gap * (n - 1)) / n, h = 600;
+  let g = "";
+  bs.forEach((x, i) => {
+    const r = x.r, c = IMG_COL[x.e], cx = IMG_M + i * (w + gap), mid = cx + w / 2, mp = margenPartes(r, x.gris);
+    g += '<rect x="' + cx + '" y="' + y0 + '" width="' + w + '" height="' + h + '" rx="20" fill="' + (x.gris ? "#F4F7FA" : c[2]) + '" stroke="' + (x.gris ? "#DCE4EC" : c[0]) + '" stroke-width="' + (x.e === "normal" || x.gris ? 2 : 4) + '"/>';
+    g += imgTxt(mid, y0 + 50, "BR " + r.boca.br, 36, "#0F1F2C", ' text-anchor="middle" font-weight="700"');
+    g += imgTxt(mid, y0 + 82, "Plan " + r.boca.plan, 22, "#5B6B7B", ' text-anchor="middle"');
+    g += pozoSVG(r, x.e).replace("<svg ", '<svg x="' + (mid - 86) + '" y="' + (y0 + 96) + '" width="172" height="332" ');
+    g += imgTxt(mid, y0 + 500, mp.big + (mp.u ? " " + mp.u : ""), mp.chico ? 48 : 66, x.gris ? "#55697A" : c[1], ' text-anchor="middle" font-weight="750"');
+    g += imgTxt(mid, y0 + 534, mp.sub, 22, "#55697A", ' text-anchor="middle"');
+    g += imgTxt(mid, y0 + 572, r.ultima ? L.fmtM(r.ultima.d) + " m de la tapa" : "", 24, "#0F1F2C", ' text-anchor="middle" font-weight="600"');
+  });
+  return { g, h };
+}
+const imgPie = (y, txt) => '<line x1="' + IMG_M + '" x2="' + (IMG_W - IMG_M) + '" y1="' + y + '" y2="' + y + '" stroke="#DCE4EC" stroke-width="2"/>' +
+  imgLineas(txt, 78).map((l, i) => imgTxt(IMG_M, y + 40 + i * 32, l, 22, "#5B6B7B")).join("");
+function imgSvg(cuerpo, alto) {
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + IMG_W + '" height="' + alto + '" viewBox="0 0 ' + IMG_W + " " + alto + '">' + IMG_ESTILO +
+    '<rect width="' + IMG_W + '" height="' + alto + '" fill="#FFFFFF"/>' + cuerpo + "</svg>";
+}
+const IMG_PIE_BOCAS = "Número grande: lo que le falta al agua para llegar al nivel crítico (raya roja). Medidas de la tapa al agua.";
+
+// Ronda recién cargada: sus bocas y una línea con lo más grave.
+function imagenRonda(x) {
+  const R = x.items.map(it => {
+    const b = MON.find(m => m.br === it.br), e = L.estado(it.d, b.crit, it.des);
+    return { r: { boca: b, ultima: { d: it.d, t: x.t, des: it.des }, estado: e, margenCm: L.margenCm(it.d, b.crit) }, e, gris: false };
+  });
+  const peor = R.reduce((m, y) => L.GRAVEDAD[y.e] > L.GRAVEDAD[m.e] ? y : m, R[0]), c = IMG_COL[peor.e];
+  let g = imgCabecera("Colectora Máxima Noreste · ronda del " + fFecha(x.t) + " a las " + fHora(x.t));
+  const cerca = R.filter(y => y.e !== "normal").map(y => "BR " + y.r.boca.br + (y.e === "desborde" ? " desborda" : y.r.margenCm <= 0 ? " en el crítico" : " a " + y.r.margenCm + " cm"));
+  g += '<rect x="' + IMG_M + '" y="208" width="' + (IMG_W - 2 * IMG_M) + '" height="92" rx="18" fill="' + c[2] + '" stroke="' + c[0] + '" stroke-width="3"/>';
+  g += imgTxt(IMG_M + 28, 266, peor.e === "normal" ? "TODAS EN NORMAL" : L.ROTULO[peor.e].toUpperCase() + " · " + cerca.join(" · "), 32, c[1], ' font-weight="750"');
+  const b = imgBocas(R, 332), y = 332 + b.h + 36;
+  return { svg: imgSvg(g + b.g + imgPie(y, IMG_PIE_BOCAS), y + 90), alto: y + 90, nombre: "Ronda_BR_" + fFecha(x.t).split("/").reverse().join("") + "_" + fHora(x.t).replace(":", "") + ".png" };
+}
+
+// Situación general como la muestra «Ver»: estado, datos rápidos, planes y bocas.
+function imagenSituacion(S0) {
+  const t = S0.t, c = IMG_COL[S0.e === "normal" ? "normal" : S0.e];
+  let g = imgCabecera("Colectora Máxima Noreste · " + (S0.ahora ? "situación al " : "repaso del registro: ") + fFecha(t) + " " + fHora(t));
+  let y = 208;
+  const txt = imgLineas(S0.txt, 58), alto = 112 + txt.length * 34;
+  g += '<rect x="' + IMG_M + '" y="' + y + '" width="' + (IMG_W - 2 * IMG_M) + '" height="' + alto + '" rx="20" fill="' + c[2] + '" stroke="' + c[0] + '" stroke-width="3"/>';
+  g += imgTxt(IMG_M + 32, y + 44, "SITUACIÓN GENERAL", 22, "#55697A", ' font-weight="600" letter-spacing="1.5"');
+  g += imgTxt(IMG_M + 32, y + 96, S0.rot.toUpperCase(), 50, c[1], ' font-weight="750"');
+  txt.forEach((l, i) => { g += imgTxt(IMG_M + 32, y + 136 + i * 34, l, 26, "#0F1F2C"); });
+  y += alto + 22;
+  S0.hechos.forEach(h => { imgLineas("• " + h.txt, 70).forEach(l => { g += imgTxt(IMG_M + 8, y + 26, l, 25, h.mal ? "#7A5200" : "#0F1F2C", h.mal ? ' font-weight="650"' : ""); y += 36; }); });
+  y += 14;
+  const wp = (IMG_W - 2 * IMG_M - 20) / 2;
+  ["A", "B"].forEach((k, i) => {
+    const p = S0.planes[k] || { es: "normal", pil: "No activado" }, cp = IMG_COL[p.es], x = IMG_M + i * (wp + 20);
+    g += '<rect x="' + x + '" y="' + y + '" width="' + wp + '" height="96" rx="18" fill="#FFFFFF" stroke="' + cp[0] + '" stroke-width="3"/>';
+    g += '<rect x="' + x + '" y="' + y + '" width="' + wp + '" height="10" rx="5" fill="' + cp[0] + '"/>';
+    g += imgTxt(x + 26, y + 62, "Plan " + k, 34, "#0F1F2C", ' font-weight="700"');
+    g += imgTxt(x + wp - 26, y + 62, p.pil.toUpperCase(), 26, cp[1], ' text-anchor="end" font-weight="750"');
+  });
+  y += 96 + 30;
+  const bs = S0.R.map(r => { const e = estVisible(r); return { r, e, gris: e === "sindato" && !!r.ultima }; });
+  const b = imgBocas(bs, y); g += b.g; y += b.h + 36;
+  const nota = bs.some(x => x.gris) ? (S0.R[0].calma ? "Sin evento abierto: en gris, lo último que se midió en cada boca. " : "En gris, las bocas sin medición reciente. ") : "";
+  return { svg: imgSvg(g + imgPie(y, nota + IMG_PIE_BOCAS), y + 120), alto: y + 120, nombre: "Situacion_CMNE_" + fFecha(t).split("/").reverse().join("") + "_" + fHora(t).replace(":", "") + ".png" };
+}
+
+// SVG → PNG. Devuelve un File listo para compartir.
+async function imgArchivo(im) {
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(im.svg);
+  await img.decode();
+  const cv = document.createElement("canvas"); cv.width = IMG_W; cv.height = im.alto;
+  cv.getContext("2d").drawImage(img, 0, 0, IMG_W, im.alto);
+  const blob = await new Promise((ok, mal) => cv.toBlob(b => b ? ok(b) : mal(new Error("No se pudo armar la imagen.")), "image/png"));
+  return new File([blob], im.nombre, { type: "image/png" });
+}
+let imgTurno = 0;
+function prepararImagen(que) {
+  const n = ++imgTurno;
+  IMG_LISTA[que] = null;
+  setTimeout(async () => {
+    if (n !== imgTurno && que === "sit") return;          // llegó otra actualización: se arma la última
+    try {
+      const im = que === "sit" ? (SIT && imagenSituacion(SIT)) : (IMG.ronda && imagenRonda(IMG.ronda));
+      if (im) IMG_LISTA[que] = await imgArchivo(im);
+    } catch (e) { IMG_LISTA[que] = null; }
+  }, 250);
+}
+// Con el menú de compartir del celular (WhatsApp aparece ahí); si el navegador no puede compartir archivos, se descarga.
+async function compartirImagen(b) {
+  const que = b.dataset.img, st = b.parentNode.querySelector(".copia-st");
+  const decir = (txt, ok) => { if (st) avisarCopia(b, txt, ok); else avisar(txt); };
+  let f = IMG_LISTA[que];
+  try {
+    if (!f) { const im = que === "sit" ? imagenSituacion(SIT) : imagenRonda(IMG.ronda); f = IMG_LISTA[que] = await imgArchivo(im); }
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f] }); }
+      catch (e) { if (e.name === "NotAllowedError") decir("Tocá de nuevo para compartir", false); else if (e.name !== "AbortError") throw e; }
+      return;
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    decir("Imagen descargada: adjuntala en WhatsApp", true);
+  } catch (e) { decir("No se pudo armar la imagen", false); }
 }
 
 /* ============================ ESQUEMA ============================ */
@@ -2128,12 +2273,15 @@ function botonesMensaje(txt) {
   return '<pre class="msg" id="msg-txt">' + esc(txt) + '</pre><div class="fila-btn"><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Abrir WhatsApp</a>' +
     '<span class="copia"><button type="button" class="btn" data-copiar>Copiar mensaje</button><span class="copia-st" role="status"></span></span></div>';
 }
-function mostrarListo(titulo, cuerpo, txt, alVisor) {
+function mostrarListo(titulo, cuerpo, txt, alVisor, ronda) {
   const c = $("#c-listo");
+  IMG.ronda = ronda || null; IMG_LISTA.ronda = null;
   c.innerHTML = '<div class="ok">' + ICO.ok + esc(titulo) + "</div>" + cuerpo + '<p class="rot" style="margin-top:14px">Mensaje para el grupo</p>' + botonesMensaje(txt) +
+    (ronda ? '<div class="fila-btn" style="margin-top:8px"><button type="button" class="btn" data-img="ronda">' + ICO_IMG + 'Imagen de las bocas para WhatsApp</button><span class="copia-st" role="status"></span></div>' : "") +
     '<div class="fila-btn" style="margin-top:8px"><button type="button" class="btn" data-otra>Cargar otra</button><button type="button" class="btn" data-visor>Ver en el visor</button></div>';
   c.hidden = false; $("#c-ronda").hidden = true; $("#c-nov").hidden = true; $("#c-pegar").hidden = true;
   c._alVisor = alVisor; renderMias(); c.scrollIntoView({ block: "start" }); avisar(titulo);
+  if (ronda) prepararImagen("ronda");
 }
 $("#c-listo").addEventListener("click", ev => {
   const c = $("#c-listo");
@@ -2142,6 +2290,7 @@ $("#c-listo").addEventListener("click", ev => {
     const fin = ok => avisarCopia(b, ok ? "Mensaje copiado" : "No se pudo copiar: mantené apretado el texto", ok);
     try { navigator.clipboard.writeText(txt).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); }
   } else if (ev.target.closest("[data-otra]")) { volverACargar(); }
+  else if (ev.target.closest("[data-img]")) { compartirImagen(ev.target.closest("[data-img]")); }
   else if (ev.target.closest("[data-compartir]")) { navigator.share({ files: fotosParaCompartir }).catch(() => {}); }
   else if (ev.target.closest("[data-visor]")) { volverACargar(); if (c._alVisor != null) est.momento = c._alVisor; irA("ver"); }
 });
@@ -2172,7 +2321,7 @@ $("#f-ronda").addEventListener("submit", ev => {
     propias.nombre = nombre;
     items.forEach(it => propias.med.push({ id: "p" + t + "-" + it.br + "-" + Date.now(), t, br: it.br, d: it.d, des: it.des, obs: it.obs, por: nombre + " (prueba en este celular)", origen: "propia", anulada: false, cargado: Date.now() }));
     guardar();
-    mostrarListo("Ronda guardada · " + fHora(t), cuerpo, txt, alVisor);
+    mostrarListo("Ronda guardada · " + fHora(t), cuerpo, txt, alVisor, { t, items });
     return;
   }
   con.ponerNombre(nombre);
@@ -2188,7 +2337,7 @@ $("#f-ronda").addEventListener("submit", ev => {
     try { idsFotos.push(con.encolar({ tipo: "foto", br: x.br, args: { p_por: nombre, p_f: { cliente_id: Conexion.uuid(), de: x.cliente_id, t: new Date(f.t).toISOString(), datos: f.datos, ancho: f.ancho, alto: f.alto, gps: g } } })); }
     catch (e) { sinLugar.push(x.br); }
   });
-  enviarYMostrar(id, "Ronda", t, cuerpo, txt, alVisor, { idsFotos, sinLugar, compartir, gps: !!g });
+  enviarYMostrar(id, "Ronda", t, cuerpo, txt, alVisor, { idsFotos, sinLugar, compartir, gps: !!g, ronda: { t, items } });
 });
 
 // Compartir las fotos (por ejemplo, al grupo de WhatsApp) con el menú del celular.
@@ -2231,7 +2380,7 @@ async function enviarYMostrar(id, que, t, cuerpo, txt, alVisor, extra) {
       if (fotosParaCompartir.length) nota += '<div class="fila-btn" style="margin-top:8px"><button type="button" class="btn" data-compartir>' + ICO_CAM + (archivos.length === 1 ? "Compartir la foto" : "Compartir las " + archivos.length + " fotos") + "</button></div>";
     }
   }
-  mostrarListo(titulo, cuerpo + nota, txt, alVisor);
+  mostrarListo(titulo, cuerpo + nota, txt, alVisor, extra && extra.ronda && (!queda || queda.estado !== "rechazado") ? extra.ronda : null);
   estadoConexion(r);
   if (!queda) refrescar();
 }
