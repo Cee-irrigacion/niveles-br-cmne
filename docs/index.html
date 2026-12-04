@@ -2092,8 +2092,10 @@ function renderPronostico(t) {
   ["#pron-txt", "#pron-graf", "#pron-fuente"].forEach(s => { $(s).hidden = !pr; });
   if (!pr) return;
   const C = L.CONFIG, rot = ["Sin aviso", "Lluvia posible", "Lluvia fuerte"][pr.nivel];
+  // Los modelos globales no ven bien las tormentas: si Contingencias anuncia tormenta, no decir «no se pronostica lluvia».
+  const tormentaOf = of && of.aviso && of.aviso.lluvia ? of.aviso.cuando : null;
   $("#pron-txt").innerHTML = pr.viejo ? "<b>El pronóstico no se actualizó desde hace " + esc(fEdad(pr.edadH * 60).replace(/^hace /, "")) + ".</b> Puede que la tarea que lo baja haya fallado: no lo uses para decidir."
-    : pr.total < 0.5 ? "<b>No se pronostica lluvia en las próximas 48 horas.</b>"
+    : pr.total < 0.5 ? (tormentaOf ? "<b>El modelo casi no pone lluvia, pero Contingencias anuncia tormentas " + esc(tormentaOf) + ".</b> El modelo no ve bien las tormentas." : "<b>Sin lluvia en 48 h.</b>")
     : "<b>" + rot + ".</b> Lo más lluvioso: " + fMm(pr.mm6) + " mm en 6 h desde " + esc(fCuando(pr.t6, t)) + (pr.mm24 > pr.mm6 ? " (" + fMm(pr.mm24) + " mm en 24 h)" : "") +
       ", cerca de " + esc(pr.punto) + (pr.prob != null ? ", con " + pr.prob + " % de probabilidad" : "") +
       (pr.demora ? " (según el modelo, empieza a notarse en las bocas entre " + fDemora(pr.demora) + " h después" +
@@ -2113,9 +2115,8 @@ function renderPronostico(t) {
   });
   g += '<text class="s-txt3" x="' + ml + '" y="8" font-size="8.5">mm por hora</text></svg>';
   $("#pron-graf").innerHTML = g;
-  $("#pron-fuente").textContent = "Pronóstico de Open-Meteo (open-meteo.com, licencia CC BY 4.0), bajado a las " + fHora(PRONOSTICO.t) + " del " + fDia(PRONOSTICO.t) +
-    ". Es un modelo con celdas de unos 10 km: no ve bien las tormentas puntuales, y puede llover sin aviso. Aviso «posible» desde " + C.LLUVIA_POSIBLE.mm6 + " mm en 6 h o " + C.LLUVIA_POSIBLE.mm24 +
-    " en 24 h; «fuerte» desde " + C.LLUVIA_FUERTE.mm6 + " mm en 6 h o " + C.LLUVIA_FUERTE.mm24 + " en 24 h (supuestos a calibrar con cada tormenta).";
+  $("#pron-fuente").textContent = "Open-Meteo (CC BY 4.0), " + fHora(PRONOSTICO.t) + " del " + fDia(PRONOSTICO.t) + ". No ve bien las tormentas puntuales. " +
+    "«Posible» desde " + C.LLUVIA_POSIBLE.mm6 + " mm/6 h o " + C.LLUVIA_POSIBLE.mm24 + " mm/24 h; «fuerte» desde " + C.LLUVIA_FUERTE.mm6 + " mm/6 h o " + C.LLUVIA_FUERTE.mm24 + " mm/24 h (supuestos).";
 }
 const MODELO_AVISO_PCT = 30;
 // La cuenta recorre ~140 lluvias posibles: se guarda mientras no cambien el pronóstico, las mediciones ni el cuarto de hora.
@@ -2136,8 +2137,11 @@ function renderModelo(R, t) {
   if (!pm) { caja.hidden = true; return; }
   caja.hidden = false;
   const nMiem = pm.modelos.reduce((a, m) => a + m.miembros, 0);
+  const of = L.pronosticoOficial(OFICIAL, t), tormentaOf = of && of.aviso && of.aviso.lluvia ? of.aviso.cuando : null;
+  const bajo = Object.values(pm.bocas).every(x => x.pCrit < MODELO_AVISO_PCT);
   $("#mod-aviso").textContent = pm.viejo ? "El pronóstico por conjuntos no se actualizó desde hace " + fEdad(pm.edadH * 60).replace(/^hace /, "") + ": no lo uses para decidir."
-    : "Modelo sin calibrar: los números son orientativos hasta compararlo con varias tormentas medidas.";
+    : tormentaOf && bajo ? "Contingencias anuncia tormentas " + tormentaOf + " y los modelos no las ven bien: estos números pueden quedar cortos."
+    : "Sin calibrar: orientativo.";
   const filas = R.map(r => {
     const x = pm.bocas[r.boca.br]; if (!x) return "";
     const cls = x.pCrit >= MODELO_AVISO_PCT ? "e-critico" : x.pAten >= MODELO_AVISO_PCT ? "e-atencion" : "";
@@ -2148,7 +2152,7 @@ function renderModelo(R, t) {
     '<th scope="col" class="n">Lo más cerca de la tapa (probable)</th><th scope="col">Si llega, cuándo</th></tr></thead><tbody>' + filas + "</tbody></table>";
   // Banda para la boca elegida: lo probable y 8 de cada 10 lluvias posibles, contra el crítico.
   const br = pm.bocas[est.sel] ? est.sel : Number(Object.keys(pm.bocas)[0]), x = pm.bocas[br], b = R.find(r => r.boca.br === br).boca;
-  $("#mod-graf-tit").textContent = "BR " + br + ": distancia de la tapa al agua que da el modelo (línea: lo probable; franja: 8 de cada 10 lluvias posibles). Tocá otra boca en el esquema para verla.";
+  $("#mod-graf-tit").textContent = "BR " + br + ": línea, lo probable; franja, 8 de cada 10 lluvias posibles.";
   const W = 340, H = 140, ml = 30, mr = 8, mt = 10, mb = 24, s = x.serie, n = s.length;
   const vals = s.flatMap(p => [p.p10, p.p90]).concat([b.crit, 0]).filter(v => v != null);
   const top = Math.max(1, Math.ceil(Math.max.apply(null, vals) * 2) / 2);
@@ -2161,9 +2165,8 @@ function renderModelo(R, t) {
   s.forEach((p, i) => { const q = partes(p.t); if (q.min === 0 && q.hora % 12 === 0) g += '<text class="s-txt3 num" x="' + X(i).toFixed(1) + '" y="' + (H - mb + 12) + '" text-anchor="middle" font-size="9">' + (q.hora === 0 ? fDia(p.t) : dos(q.hora) + " h") + "</text>"; });
   g += '<text class="s-txt3" x="' + ml + '" y="' + (H - 2) + '" font-size="8.5">m de la tapa al agua</text></svg>';
   $("#mod-graf").innerHTML = g;
-  $("#mod-fuente").textContent = "Modelo hidráulico de toda la cuenca de la colectora (onda dinámica, EPA SWMM), con la red de Cloaca Máxima Digital, el embanque declarado entre Severo del Castillo y Reconquista y la lluvia que entra a la cloaca como supuesto (versión " + pm.version + "). " +
-    "Pronóstico por conjuntos de Open-Meteo (CC BY 4.0): " + pm.modelos.map(m => m.nombre.replace(/_.*/, "").toUpperCase() + " " + m.miembros).join(", ") + " (" + nMiem + " lluvias posibles), bajado a las " + fHora(pm.corrida) + " del " + fDia(pm.corrida) + ". " +
-    "Parte de la última medición de cada boca (si tiene menos de 8 h) y supone que esa diferencia con el tiempo seco se mantiene.";
+  $("#mod-fuente").textContent = "Modelo SWMM de la cuenca con embanque (versión " + pm.version + "). Conjuntos de Open-Meteo (CC BY 4.0): " +
+    pm.modelos.map(m => m.nombre.replace(/_.*/, "").toUpperCase() + " " + m.miembros).join(", ") + ", " + fHora(pm.corrida) + " del " + fDia(pm.corrida) + ".";
 }
 function renderLluvia(t) {
   const caja = $("#c-lluvia");
