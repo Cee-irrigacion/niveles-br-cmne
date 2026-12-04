@@ -123,6 +123,7 @@ main{padding-bottom:104px}
 .acc button small{font-weight:400;font-size:.75rem;color:var(--txt-3)}
 .acc button.arm{border-color:var(--inst);background:var(--inst);color:var(--sb-inst)}
 .acc button.arm small{color:#fff;font-weight:650}
+#n-otras .btn.arm{border-color:var(--inst);background:var(--inst);color:var(--sb-inst)}
 details.mas{margin-top:10px;border-top:1px solid var(--line-2);padding-top:8px}
 details.mas summary{cursor:pointer;font-size:.8438rem;color:var(--inst);font-weight:650;min-height:36px;display:flex;align-items:center}
 .lista li.no{opacity:.6}
@@ -450,9 +451,9 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="c-nov">
       <h2>Novedad</h2>
-      <p class="baj">Tocá lo que pasó y tocá de nuevo para confirmar: se guarda con la hora de ahora. Aparecen sólo las maniobras que corresponden según cómo están los planes.</p>
+      <p class="baj">Tocá lo que pasó y tocá de nuevo para confirmar. Se guarda con la hora de ahora.</p>
       <div class="acc" id="n-acc"></div>
-      <div class="fila-btn" style="margin-top:8px"><button type="button" class="btn chi" id="n-todas">Ver todas las opciones</button></div>
+      <div class="fila-btn" id="n-otras" style="margin-top:8px"></div>
       <details class="mas" id="n-mas">
         <summary>Otra hora, caudal o detalle (opcional)</summary>
         <div class="dos" style="margin-top:6px">
@@ -2236,33 +2237,48 @@ async function enviarYMostrar(id, que, t, cuerpo, txt, alVisor, extra) {
 }
 
 /* ---------- Novedades de un toque ---------- */
-// Se muestran las maniobras que corresponden según cómo están los planes; «Ver todas» abre el resto.
+// Cuatro botones siempre: el paso que sigue en el Plan A, el que sigue en el Plan B, desborde y otra novedad.
+// Lo raro (que no autoricen el B, que cambie el caudal) va como botón chico abajo, sólo cuando puede pasar.
 // Primer toque: elige. Segundo toque en el mismo botón: guarda (evita cargas por un roce en el bolsillo).
-const ACC = [
-  ["a_inicio", "Empieza el Plan A", "Derivación al predio Oltra", P => P.A.estado !== "activo"],
-  ["a_fin", "Termina el Plan A", "Se corta la derivación", P => P.A.estado === "activo"],
-  ["b_pedido", "Se pide el Plan B", "Autorización al Subdelegado", P => !["pedido", "autorizado", "activo"].includes(P.B.estado)],
-  ["b_autorizado", "Plan B autorizado", "Llegó la autorización", P => P.B.estado === "pedido"],
-  ["b_rechazado", "Plan B rechazado", "No se autorizó", P => P.B.estado === "pedido"],
-  ["b_encendido", "Motobomba encendida", "Empieza el bombeo", P => P.B.estado === "autorizado"],
-  ["b_caudal", "Cambia el caudal", "Poné el caudal nuevo abajo", P => P.B.estado === "activo"],
-  ["b_apagado", "Motobomba apagada", "Termina el bombeo", P => P.B.estado === "activo"],
-  ["desborde", "Desborde en la calle", "Agua saliendo por una tapa", () => true],
-  ["aviso", "Otra novedad", "Escribí qué pasó abajo", () => true],
-];
-let nSel = null, nTodas = false;
+const ACC = {
+  a_inicio: ["Empieza el Plan A", "Derivación al predio Oltra"],
+  a_fin: ["Termina el Plan A", "Se corta la derivación"],
+  b_pedido: ["Se pide el Plan B", "Autorización al Subdelegado"],
+  b_autorizado: ["Plan B autorizado", "Llegó la autorización"],
+  b_encendido: ["Motobomba encendida", "Empieza el bombeo"],
+  b_apagado: ["Motobomba apagada", "Termina el bombeo"],
+  desborde: ["Desborde en la calle", "Agua saliendo por una tapa"],
+  aviso: ["Otra novedad", "Escribí qué pasó abajo"],
+  b_rechazado: ["No autorizaron el Plan B"],
+  b_caudal: ["Cambió el caudal de la motobomba"],
+};
+function accionesAhora(P) {
+  const b = P.B.estado;
+  return {
+    grandes: [P.A.estado === "activo" ? "a_fin" : "a_inicio",
+      b === "pedido" ? "b_autorizado" : b === "autorizado" ? "b_encendido" : b === "activo" ? "b_apagado" : "b_pedido",
+      "desborde", "aviso"],
+    chicas: b === "pedido" ? ["b_rechazado"] : b === "activo" ? ["b_caudal"] : [],
+  };
+}
+let nSel = null;
 function planesAhora() { const t = Date.now(); return L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t); }
 function renderAcciones() {
-  const P = planesAhora();
-  $("#n-acc").innerHTML = ACC.filter(a => nTodas || a[3](P) || a[0] === nSel).map(a => {
-    const on = a[0] === nSel;
-    return '<button type="button" data-n="' + a[0] + '" class="' + (on ? "arm" : "") + '" aria-pressed="' + on + '"><span>' + esc(a[1]) + "</span><small>" + esc(on ? "Tocá de nuevo para guardar" : a[2]) + "</small></button>";
+  const A = accionesAhora(planesAhora());
+  if (nSel && !A.grandes.concat(A.chicas).includes(nSel)) nSel = null;   // cambió el estado de los planes
+  $("#n-acc").innerHTML = A.grandes.map(k => {
+    const on = k === nSel;
+    return '<button type="button" data-n="' + k + '" class="' + (on ? "arm" : "") + '" aria-pressed="' + on + '"><span>' + esc(ACC[k][0]) + "</span><small>" + esc(on ? "Tocá de nuevo para guardar" : ACC[k][1]) + "</small></button>";
   }).join("");
-  $("#n-todas").textContent = nTodas ? "Mostrar sólo las que corresponden" : "Ver todas las opciones";
+  $("#n-otras").hidden = !A.chicas.length;
+  $("#n-otras").innerHTML = A.chicas.map(k => {
+    const on = k === nSel;
+    return '<button type="button" data-n="' + k + '" class="btn chi' + (on ? " arm" : "") + '" aria-pressed="' + on + '">' + esc(on ? "Tocá de nuevo para guardar" : ACC[k][0]) + "</button>";
+  }).join("");
   const conCaudal = ["b_pedido", "b_autorizado", "b_encendido", "b_caudal"].includes(nSel);
   $("#l-caudal").hidden = !conCaudal; $("#l-rpm").hidden = !conCaudal;
 }
-$("#n-acc").addEventListener("click", ev => {
+const elegirNovedad = ev => {
   const bt = ev.target.closest("[data-n]"); if (!bt) return;
   const k = bt.dataset.n; $("#n-error").hidden = true;
   if (nSel !== k) {
@@ -2273,8 +2289,9 @@ $("#n-acc").addEventListener("click", ev => {
     return;
   }
   guardarNovedad(k);
-});
-$("#n-todas").addEventListener("click", () => { nTodas = !nTodas; renderAcciones(); });
+};
+$("#n-acc").addEventListener("click", elegirNovedad);
+$("#n-otras").addEventListener("click", elegirNovedad);
 
 function guardarNovedad(k) {
   const errEl = $("#n-error"); errEl.hidden = true;
