@@ -267,3 +267,25 @@ test("modelo lluvia → bocas: suma las respuestas de cada miembro y cuenta en c
   assert.equal(L.prediccionBocas(null, {}, bocas, ahora), null);
   assert.equal(L.prediccionBocas({ tabla, miembros: [{ punto: "Otro", t0, modelos: { a: [lluvia(5)] } }], corrida: ahora }, {}, bocas, ahora), null);
 });
+
+test("pronóstico oficial de Contingencias: marca las tormentas del oasis norte, no las de cordillera ni las del sur", () => {
+  const ahora = Date.UTC(2026, 11, 4, 14, 0);   // 11:00 del 04/12 en Mendoza
+  const of = { t: ahora, fuente: "DCC", dias: [
+    { fecha: "2026-12-03", texto: "Tormentas fuertes en el Gran Mendoza.", max: 30, min: 18, alerta: 0 },
+    { fecha: "2026-12-04", texto: "Nubosidad variable. Tormentas en el sur provincial. Precipitaciones en cordillera.", max: 26, min: 15, alerta: 0, cielo: "Parcial Nublado" },
+    { fecha: "2026-12-05", texto: "Condiciones inestables.\nTormentas de intensidad moderada con inicio en el sur provincial durante la tarde y luego afectando los oasis centro, norte y este. \nPrecipitaciones en cordillera.", max: "32", min: "16", alerta: 0 },
+    { fecha: "2026-12-07", texto: "Tormentas afectando los tres oasis cultivados.", max: 32, min: 18, alerta: 0 },
+  ] };
+  const p = L.pronosticoOficial(of, ahora);
+  assert.deepEqual(p.dias.map((d) => [d.fecha, d.cuando, d.lluvia]), [["2026-12-04", "hoy", false], ["2026-12-05", "mañana", true], ["2026-12-07", null, true]]);
+  assert.deepEqual(p.dias[1].frases.filter((f) => f.lluvia).map((f) => f.txt.slice(0, 20)), ["Tormentas de intensi"]);
+  assert.deepEqual(p.aviso, { cuando: "mañana", alerta: 0, lluvia: true });
+  assert.equal(p.dias[1].max, 32);
+  // La precordillera de Luján y Las Heras no cuenta; Guaymallén o una tormenta sin lugar, sí. Una alerta cuenta aunque no hable de lluvia.
+  assert.equal(L.pronosticoOficial({ dias: [{ fecha: "2026-12-04", texto: "Tormentas en la precordillera del Valle de Uco, Lujan de Cuyo, Las Heras y Malargue durante la tarde y noche." }] }, ahora).aviso, null);
+  assert.ok(L.pronosticoOficial({ dias: [{ fecha: "2026-12-04", texto: "Tormentas aisladas en Guaymallén y Maipú." }] }, ahora).aviso);
+  assert.ok(L.pronosticoOficial({ dias: [{ fecha: "2026-12-04", texto: "Chaparrones por la noche." }] }, ahora).aviso);
+  assert.deepEqual(L.pronosticoOficial({ dias: [{ fecha: "2026-12-04", texto: "Viento Zonda.", alerta: 2 }] }, ahora).aviso, { cuando: "hoy", alerta: 2, lluvia: false });
+  assert.equal(L.pronosticoOficial(null, ahora), null);
+  assert.equal(L.pronosticoOficial({ dias: [{ fecha: "2026-12-01", texto: "x" }] }, ahora), null);
+});

@@ -13,7 +13,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 // Roles que existen en Supabase.
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql", "05_pronostico.sql", "06_modelo.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
+for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql", "05_pronostico.sql", "06_modelo.sql", "07_contingencias.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
 await db.exec(`
   insert into bocas (br, lon, lat, progresiva_m, profundidad_m, nivel_critico_m, plan, monitoreada) values
     (1, -68.70, -32.90, 0, 5.00, 0.70, 'A', true),
@@ -45,7 +45,7 @@ test("las claves se generan legibles y sólo se guarda el hash", async () => {
 });
 
 test("desde internet no se leen ni se escriben las tablas", async () => {
-  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas", "fotos", "lluvia", "pronostico"]) {
+  for (const t of ["bocas", "claves", "mediciones", "novedades", "eventos", "planilla", "capas", "fotos", "lluvia", "pronostico", "lluvia_dcc", "pronostico_oficial"]) {
     await falla(comoAnon(`select count(*) from ${t}`), /permission denied/);
   }
   await falla(comoAnon("insert into mediciones (cliente_id, br, medido_en, distancia_m, cargado_por) values (gen_random_uuid(), 1, now(), 1, 'x')"), /permission denied/);
@@ -243,4 +243,41 @@ test("modelo lluvia → bocas: el recolector pisa los miembros y la app baja la 
   assert.equal(m2.tabla, null);
   assert.equal(m2.miembros, null);
   await falla(comoAnon("select app_modelo($1)", [SENSOR]), /Clave incorrecta/);
+});
+
+test("Contingencias: la clave de sensor carga lluvia y pronóstico oficial sin repetir, y la app lee la última versión", async () => {
+  const SENSOR = await uno("select crear_clave('sensor', 'Recolector de Contingencias')");
+  const mza = (ms) => new Date(ms - 3 * 3600000).toISOString().slice(0, 19).replace("T", " ");   // hora de Mendoza
+  const ahora = Date.now();
+  const l = [
+    { id: 16, nombre: "Las Violetas", t: mza(ahora - 120000), mm: "0", lat: -32.83, lon: -68.6 },
+    { id: 16, nombre: "Las Violetas", t: mza(ahora - 60000), mm: "1,2", lat: -32.83, lon: -68.6 },
+    { id: 12, nombre: "Perdriel", t: mza(ahora - 4 * 86400000), mm: "3" },          // muy vieja: se saltea
+    { id: "x", nombre: "Mala", t: mza(ahora), mm: "1" },                            // id raro: se saltea
+  ];
+  const q = "select app_cargar_lluvia_dcc($1, $2::jsonb)";
+  assert.equal((await comoAnon(q, [SENSOR, JSON.stringify(l)])).guardadas, 2);
+  assert.equal((await comoAnon(q, [SENSOR, JSON.stringify(l)])).guardadas, 0);
+  await falla(comoAnon(q, [CARGA, JSON.stringify(l)]), /Clave incorrecta/);
+  assert.deepEqual((await db.query("select precipitacion_mm::float from lluvia_dcc order by leido_en")).rows.map((r) => r.precipitacion_mm), [0, 1.2]);
+  // La hora se toma como de Mendoza.
+  assert.ok(Math.abs(Number(await uno("select extract(epoch from max(leido_en)) * 1000 from lluvia_dcc")) - (ahora - 60000)) < 1000);
+
+  const hoy = new Date(ahora - 3 * 3600000).toISOString().slice(0, 10);
+  const man = new Date(ahora - 3 * 3600000 + 86400000).toISOString().slice(0, 10);
+  const d = [
+    { id: 1, fecha: hoy, pronostico: "Tormentas por la tarde.", maxima: 26, minima: -2.5, alerta: 0, imagenNombre: "Inestable" },
+    { id: 2, fecha: man, pronostico: "Despejado.", maxima: "30", minima: "15", alerta: 1, imagenNombre: "Despejado" },
+  ];
+  const qp = "select app_cargar_pronostico_oficial($1, $2::jsonb)";
+  assert.equal((await comoAnon(qp, [SENSOR, JSON.stringify(d)])).guardados, 2);
+  assert.equal((await comoAnon(qp, [SENSOR, JSON.stringify(d)])).guardados, 0);
+  // El meteorólogo cambia el texto de hoy: se guarda la versión nueva y la app muestra ésa.
+  assert.equal((await comoAnon(qp, [SENSOR, JSON.stringify([{ ...d[0], pronostico: "Tormentas fuertes por la tarde." }])])).guardados, 1);
+  await falla(comoAnon(qp, [CARGA, JSON.stringify(d)]), /Clave incorrecta/);
+  const p = await comoAnon("select app_pronostico_oficial($1)", [ADMIN]);
+  assert.match(p.fuente, /Contingencias/);
+  assert.deepEqual(p.dias.map((x) => [x.fecha, x.texto, Number(x.min), x.alerta, x.cielo]),
+    [[hoy, "Tormentas fuertes por la tarde.", -2.5, 0, "Inestable"], [man, "Despejado.", 15, 1, "Despejado"]]);
+  await falla(comoAnon("select app_pronostico_oficial($1)", [SENSOR]), /Clave incorrecta/);
 });

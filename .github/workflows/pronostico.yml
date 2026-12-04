@@ -11,6 +11,9 @@
 # Mientras falte la base o la clave, la tarea avisa y termina sin error.
 #
 # Datos: Open-Meteo (open-meteo.com), gratis y sin clave, licencia CC BY 4.0.
+#
+# También baja el pronóstico oficial de 5 días de la Dirección de Contingencias Climáticas
+# (herramientas/contingencias.mjs pronostico; necesita base/07_contingencias.sql).
 name: Pronóstico de lluvia
 
 on:
@@ -31,6 +34,7 @@ jobs:
           sparse-checkout: |
             conexion.json
             herramientas/pronostico.mjs
+            herramientas/contingencias.mjs
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@v4
@@ -41,3 +45,9 @@ jobs:
         env:
           CLAVE: ${{ secrets.CLAVE_SENSOR_PRONOSTICO || secrets.CLAVE_SENSOR_LLUVIA }}
         run: node herramientas/pronostico.mjs
+
+      - name: Bajar el pronóstico oficial de Contingencias y guardarlo
+        if: always()
+        env:
+          CLAVE: ${{ secrets.CLAVE_SENSOR_PRONOSTICO || secrets.CLAVE_SENSOR_LLUVIA }}
+        run: node herramientas/contingencias.mjs pronostico

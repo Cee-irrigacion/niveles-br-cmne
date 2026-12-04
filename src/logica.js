@@ -417,6 +417,29 @@
   }
 
   /* Fecha y hora de Mendoza → milisegundos. Argentina está en UTC−3 todo el año (sin horario de verano). */
+  // Pronóstico oficial de la Dirección de Contingencias Climáticas (base/07_contingencias.sql): texto del meteorólogo por día.
+  // Marca las frases que anuncian tormenta o lluvia donde importa para la colectora: el oasis norte (Gran Mendoza, Lavalle,
+  // Luján, Maipú) o sin lugar dicho. «Precipitaciones en cordillera» o «tormentas en el sur provincial» no cuentan, y un
+  // departamento tampoco si la frase habla de cordillera («tormentas en la precordillera de Luján y Las Heras»).
+  const OF_LLUVIA = /tormenta|lluvi|chaparr|granizo|precipitaci|llovizn|aguacero/i;
+  const OF_NORTE = /oasis[^.]{0,30}\bnorte\b|tres oasis|oasis cultivados|toda la provincia|gran mendoza|\bllano|norte provincial|zona norte/i;
+  const OF_LEJOS = /cordillera|sur provincial|valle de uco|malarg|san rafael|alvear|oasis (sur|este|centro)/i;
+  function pronosticoOficial(of, ahora) {
+    if (!of || !Array.isArray(of.dias) || !of.dias.length) return null;
+    const hoy = new Date(ahora - 3 * 3600000).toISOString().slice(0, 10);
+    const man = new Date(ahora - 3 * 3600000 + 86400000).toISOString().slice(0, 10);
+    const dias = of.dias.filter((d) => d.fecha >= hoy).map((d) => {
+      const frases = String(d.texto || "").split(/(?<=\.)\s+|\n+/).map((f) => f.trim()).filter(Boolean)
+        .map((f) => ({ txt: f, lluvia: OF_LLUVIA.test(f) && (OF_NORTE.test(f) || !OF_LEJOS.test(f)) }));
+      return { fecha: d.fecha, cuando: d.fecha === hoy ? "hoy" : d.fecha === man ? "mañana" : null, frases,
+        max: d.max == null ? null : Number(d.max), min: d.min == null ? null : Number(d.min),
+        alerta: Number(d.alerta) || 0, cielo: d.cielo || null, lluvia: frases.some((f) => f.lluvia) };
+    });
+    if (!dias.length) return null;
+    const av = dias.find((d) => d.cuando && (d.lluvia || d.alerta));
+    return { t: of.t, fuente: of.fuente, dias, aviso: av ? { cuando: av.cuando, alerta: av.alerta, lluvia: av.lluvia } : null };
+  }
+
   function mendozaMs(p) {
     return Date.UTC(p.anio, p.mes - 1, p.dia, p.hora, p.min) + 3 * 3600000;
   }
@@ -490,7 +513,7 @@
     return { rondas, avisos, problemas };
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes };
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, pronosticoOficial, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

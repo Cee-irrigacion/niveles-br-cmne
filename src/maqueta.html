@@ -152,6 +152,17 @@ svg text{font-family:var(--ff)}
 .aviso-modelo{font-size:.8125rem;margin:0 0 8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);color:var(--txt-2)}
 #mod-tabla tr.e-critico th,#mod-tabla tr.e-atencion th{box-shadow:inset 4px 0 0 var(--c)}
 #pron-graf svg{display:block;width:100%;height:auto;margin-top:6px}
+.of-tit{font-size:.875rem;margin:4px 0 6px}
+.of-dia{margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.of-dia.rel{box-shadow:inset 4px 0 0 var(--st-atencion)}
+.of-dia h3{font-size:.8125rem;font-weight:650;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.of-cielo,.of-t{font-weight:400;color:var(--txt-2)}
+.of-alerta{font-weight:750;color:var(--st-critico-t);text-transform:uppercase;font-size:.6875rem;letter-spacing:.04em}
+.of-dia p{margin:0;font-size:.8125rem;color:var(--txt-2);line-height:1.45}
+.of-dia p b{color:var(--txt);font-weight:650}
+.of-mas summary{cursor:pointer;font-size:.8125rem;color:var(--txt-2);margin:0 0 8px;min-height:24px}
+#pron-of .fuente{margin-top:0}
+#pron-of+.proy{border-top:1px dashed var(--line);padding-top:10px}
 .s-txt{fill:var(--txt)} .s-txt2{fill:var(--txt-2)} .s-txt3{fill:var(--txt-3)}
 .s-linea{stroke:var(--line)} .s-pared{stroke:var(--txt-2)} .s-fondo{fill:var(--line-2)}
 .s-crit{stroke:var(--st-critico)} .s-inst{stroke:var(--inst)} .f-inst{fill:var(--inst)} .f-card{fill:var(--card)} .st-card{stroke:var(--card)}
@@ -342,7 +353,8 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="c-pron" hidden>
       <h2>Lluvia pronosticada</h2>
-      <p class="baj">Próximas 48 horas sobre el Gran Mendoza y Luján, que también desagua a la colectora. Cada barra es la lluvia de una hora, en el punto donde más llueve.</p>
+      <p class="baj">Arriba, el pronóstico oficial de Contingencias Climáticas; abajo, un modelo para las próximas 48 horas sobre el Gran Mendoza y Luján, que también desagua a la colectora.</p>
+      <div id="pron-of"></div>
       <p class="proy" id="pron-txt"></p>
       <div id="pron-graf"></div>
       <p class="fuente" id="pron-fuente"></p>
@@ -529,11 +541,11 @@ function aplicarServidor(r) {
   // Fotos (sin la imagen: se baja al tocarla) y distancia del celular a la boca, por medición.
   const ex = d.extras || {}; FOTOS_OK = !!d.extras;
   FOTOS = {}; (ex.fotos || []).forEach(f => { (FOTOS[f.med] = FOTOS[f.med] || []).push(f.id); });
-  LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null; PRONOSTICO = d.pronostico || null;
+  LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null; PRONOSTICO = d.pronostico || null; OFICIAL = d.oficial || null;
   MODELO = r.modelo && r.modelo.tabla && r.modelo.miembros ? r.modelo : null; predCache = null;
   UBIC = {}; (ex.gps || []).forEach(g => { UBIC[g.med] = g; });
 }
-let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, PRONOSTICO = null, MODELO = null, predCache = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
+let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, PRONOSTICO = null, OFICIAL = null, MODELO = null, predCache = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
 // Fotos que todavía están en la cola del celular, por cliente_id de la medición.
 function fotosCola() { const o = {}; if (REAL) con.cola().forEach(x => { if (x.tipo === "foto") (o[x.args.p_f.de] = o[x.args.p_f.de] || []).push(x.idCola); }); return o; }
 
@@ -687,6 +699,8 @@ function renderTitular(R, t) {
   const pr = ahora ? L.pronostico(PRONOSTICO, t) : null;
   // El pronóstico y el evento sólo aparecen cuando dicen algo: lluvia a la vista o una contingencia abierta.
   if (pr && !pr.viejo && pr.nivel) hechos.push({ mal: true, ico: ICO_NUBE, txt: "Pronóstico: " + fMm(pr.mm6) + " mm en 6 h desde " + fCuando(pr.t6, t) });
+  const ofi = ahora ? L.pronosticoOficial(OFICIAL, t) : null;
+  if (ofi && ofi.aviso) hechos.push({ mal: true, ico: ICO_NUBE, txt: "Contingencias: " + (ofi.aviso.lluvia ? "tormentas " : "alerta ") + ofi.aviso.cuando });
   if (enEvento) hechos.push({ ico: ICO_EVENTO, txt: "Evento abierto desde el " + fDiaHora(S.evento.inicio) });
 
   // ---- Planes y lo que hay que hacer
@@ -1121,10 +1135,32 @@ const fDur = m => m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " 
 // [0.5, 1.5] → "0,5 y 1,5"
 const fDemora = d => d.map(x => String(x).replace(".", ",")).join(" y ");
 const fMm = x => x == null ? "–" : (Math.round(x * 10) / 10).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// Pronóstico oficial: hoy y mañana a la vista, los demás días plegados. Las frases que anuncian lluvia cerca de la colectora, en negrita.
+const DIAS_SEM = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+function renderOficial(of) {
+  const el = $("#pron-of");
+  if (!of) { el.innerHTML = ""; return; }
+  const grado = v => v == null ? "–" : (Math.round(v * 10) / 10).toLocaleString("es-AR") + "°";
+  const dia = d => {
+    const [a, m, dd] = d.fecha.split("-").map(Number), sem = DIAS_SEM[new Date(Date.UTC(a, m - 1, dd)).getUTCDay()];
+    return '<div class="of-dia' + (d.lluvia ? " rel" : "") + '"><h3><span>' + (d.cuando ? d.cuando[0].toUpperCase() + d.cuando.slice(1) + " · " : "") + sem + " " + dd + "/" + dos(m) + "</span>" +
+      (d.cielo ? '<span class="of-cielo">' + esc(d.cielo) + "</span>" : "") + '<span class="num of-t">' + grado(d.min) + " / " + grado(d.max) + "</span>" +
+      (d.alerta ? '<span class="of-alerta">Alerta ' + esc(String(d.alerta)) + "</span>" : "") + "</h3><p>" +
+      d.frases.map(f => f.lluvia ? "<b>" + esc(f.txt) + "</b>" : esc(f.txt)).join(" ") + "</p></div>";
+  };
+  const cerca = of.dias.filter(d => d.cuando), lejos = of.dias.filter(d => !d.cuando);
+  el.innerHTML = '<h3 class="of-tit">Pronóstico oficial</h3>' + cerca.map(dia).join("") +
+    (lejos.length ? '<details class="of-mas"><summary>Próximos días</summary>' + lejos.map(dia).join("") + "</details>" : "") +
+    '<p class="fuente">Dirección de Contingencias Climáticas, Gobierno de Mendoza (agrometeo.mendoza.gov.ar), bajado a las ' + fHora(of.t) + " del " + fDia(of.t) +
+    ". En negrita, lo que anuncia lluvia o tormenta en el oasis norte o sin lugar dicho.</p>";
+}
 function renderPronostico(t) {
   const caja = $("#c-pron"), pr = est.momento === "ahora" ? L.pronostico(PRONOSTICO, t) : null;
-  if (!pr) { caja.hidden = true; return; }
-  caja.hidden = false;
+  const of = est.momento === "ahora" ? L.pronosticoOficial(OFICIAL, t) : null;
+  caja.hidden = !pr && !of;
+  renderOficial(of);
+  ["#pron-txt", "#pron-graf", "#pron-fuente"].forEach(s => { $(s).hidden = !pr; });
+  if (!pr) return;
   const C = L.CONFIG, rot = ["Sin aviso", "Lluvia posible", "Lluvia fuerte"][pr.nivel];
   $("#pron-txt").innerHTML = pr.viejo ? "<b>El pronóstico no se actualizó desde hace " + esc(fEdad(pr.edadH * 60).replace(/^hace /, "")) + ".</b> Puede que la tarea que lo baja haya fallado: no lo uses para decidir."
     : pr.total < 0.5 ? "<b>No se pronostica lluvia en las próximas 48 horas.</b>"

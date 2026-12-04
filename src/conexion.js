@@ -97,6 +97,9 @@
         // Pronóstico de lluvia de Open-Meteo (base/05_pronostico.sql): opcional.
         try { datos.pronostico = await rpc("app_pronostico", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.pronostico = null; }
+        // Pronóstico oficial de Contingencias Climáticas (base/07_contingencias.sql): opcional.
+        try { datos.oficial = await rpc("app_pronostico_oficial", { p_clave: s.clave }); }
+        catch (e) { if (e.red) throw e; datos.oficial = null; }
         // Modelo lluvia → bocas (base/06_modelo.sql): opcional. La tabla y los miembros pesan unos cientos de kB:
         // se guardan aparte y sólo se vuelven a bajar cuando cambian.
         try {
