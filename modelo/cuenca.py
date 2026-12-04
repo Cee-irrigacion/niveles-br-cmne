@@ -63,6 +63,9 @@ DEF = {
     "aponded": 1000.0,        # m² de encharcamiento por boca: lo que desborda vuelve cuando baja
     "paso": 2,                # s de ruteo (con 5 s el tramo en carga daba saltos numéricos de 0,45 m: estabilidad.py)
     "sedimento": 0.30,        # embanque en la colectora (fracción de D); el corredor usa 0,30 (F) y 0,50 (G)
+    "emb_tramos": (13, 52),   # tramos de la cadena con embanque: de Severo del Castillo a Reconquista (como el corredor)
+    "emb_abajo": 0.0,         # embanque (fracción de D) desde el fin de emb_tramos hasta El Paramillo; 0 = limpio
+    "perfil_br33": False,     # True: fondos parejos de BR 33 (J46) a BR 37 (J51), como el perfil de AySAM del 23/10/2026
 }
 
 
@@ -184,6 +187,20 @@ class Cuenca:
         """lluvia: {zona: [(minuto desde el inicio, mm/h), ...]} (escalones de 5 min). Devuelve el texto del .inp."""
         p = dict(DEF, **(p or {}))
         T = self.T; w = []; W = w.append
+        # Perfil de AySAM (BR 33 a BR 40, 23/10/2026): entre BR 33 y BR 37 los fondos bajan parejo. En la capa, las
+        # bocas selladas BR 34–36 tienen cotas que no cierran (escalón de 0,33 m a la salida de BR 33, un tramo a
+        # contrapendiente y uno de 2 m con la entrada más alta que el nodo). Con perfil_br33 se reparten lineales.
+        inv_cor = {r[0]: float(r[1]) for r in self.cor["JUNCTIONS"]}
+        cond_cor = [list(r) for r in self.cor["CONDUITS"]]
+        if p.get("perfil_br33"):
+            tramo = [r for r in cond_cor if r[1] in ("J46", "J47", "J48", "J49", "J50")]
+            largo = sum(float(r[3]) for r in tramo); z0, z1 = inv_cor["J46"], inv_cor["J51"]; acum = 0.0
+            for r in sorted(tramo, key=lambda r: int(r[1][1:])):
+                za = z0 + (z1 - z0) * acum / largo; acum += float(r[3]); zb = z0 + (z1 - z0) * acum / largo
+                r[5], r[6] = "%.3f" % za, "%.3f" % zb
+                if r[1] != "J46": self.inv[r[1]] = za
+        else:
+            for n in ("J47", "J48", "J49", "J50"): self.inv[n] = inv_cor[n]
         fecha, hora = inicio.split()
         fin_min = int(hora[:2]) * 60 + int(hora[3:]) + horas * 60
         from datetime import datetime, timedelta
@@ -234,16 +251,18 @@ class Cuenca:
         for n, inv, md, _, _ in virt: W("%-14s %.3f %.3f 0 0 %.1f" % (n, inv, md, p["aponded"]))
         W("\n[OUTFALLS]\nJ86 %.3f FREE NO\n" % self.inv["J86"])
         W("[CONDUITS]")
-        for r in self.cor["CONDUITS"]: W("%s %s %s %s %s %s %s 0 0" % (r[0], r[1], r[2], r[3], p["n"] or r[4], r[5], r[6]))
+        for r in cond_cor: W("%s %s %s %s %s %s %s 0 0" % (r[0], r[1], r[2], r[3], p["n"] or r[4], r[5], r[6]))
         for (c, a, b, L, n, e, s, d, i) in self.conductos: W("%s %s %s %.1f %.4f %.3f %.3f 0 0" % (c, a, b, L, p["n"] or n, e, s))
         vir_c = self.vir_c
         for c in vir_c: W("%s %s %s %.1f %.4f %.3f %.3f 0 0" % c)
         W("\n[XSECTIONS]")
         # Embanque declarado en la colectora (de Severo del Castillo a Reconquista, cadena 13 a 52, como en el corredor):
         # altura de sedimento como fracción del diámetro (0,30 D = 25 % del área; 0,50 D = 50 %)
-        emb = {"C%d" % x for x in self.cadena[13:52]} if p.get("sedimento") else set()
+        d0, d1 = p["emb_tramos"]
+        emb = {"C%d" % x: p["sedimento"] for x in self.cadena[d0:d1]} if p.get("sedimento") else {}
+        if p.get("emb_abajo"): emb.update({"C%d" % x: p["emb_abajo"] for x in self.cadena[d1:]})
         for r in self.cor["XSECTIONS"]:
-            if r[0] in emb: W("%s FILLED_CIRCULAR %s %.3f 0 0 1" % (r[0], r[2], float(r[2]) * p["sedimento"]))
+            if r[0] in emb: W("%s FILLED_CIRCULAR %s %.3f 0 0 1" % (r[0], r[2], float(r[2]) * emb[r[0]]))
             else: W(" ".join(r))
         for (c, a, b, L, n, e, s, d, i) in self.conductos: W("%s CIRCULAR %.3f 0 0 0 1" % (c, d))
         for c in vir_c: W("%s CIRCULAR %.3f 0 0 0 1" % (c[0], p["lujan_diam"]))

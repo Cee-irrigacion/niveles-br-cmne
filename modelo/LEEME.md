@@ -108,6 +108,22 @@ Las mediciones son privadas: la comparación completa queda en `privado/modelo/c
   aguas abajo de la BR 33 (embanque, una restricción o el nivel en El Paramillo). Es lo primero a calibrar en la
   fase 2.
 
+### Qué hay aguas abajo de la BR 33 (04/12/2026, `aguas_abajo.py`)
+
+- En la capa, la salida de la BR 33 tiene un escalón de 0,33 m y las bocas selladas BR 34–36 tienen cotas que no
+  cierran. El perfil de AySAM del 23/10/2026 muestra fondos parejos de BR 33 a BR 37. Con fondos parejos
+  (`perfil_br33`) el modelo **no cambia**: el escalón no era la causa.
+- El mismo perfil midió el líquido muy arriba en BR 37 y BR 40: la colectora va **en carga aguas abajo de BR 37**,
+  donde el modelo la tenía limpia. Con embanque también aguas abajo (`emb_abajo`) la BR 33 sube al rango medido,
+  pero con umbral: hasta 0,15 D no cambia nada; con 0,30 D la BR 33 da bien y la BR 8 queda arriba del crítico todo
+  el día (no se mide eso); entre 0,20 y 0,25 D el modelo salta entre caño en carga y libre (más de 1 m en pocas
+  horas de tiempo seco). Repartir el embanque a ciegas no da una respuesta única.
+- **Lo que hay que pedir a AySAM:** cuándo y con qué caudal se midió el líquido del perfil; estado (video o
+  medición de embanque) de BR 33 a BR 40 y siguiendo por Humberto Primo; niveles en alguna boca aguas abajo de
+  BR 40 y en la llegada a El Paramillo. Con eso se pone la restricción donde está y se recalibra.
+- La tabla que usa la app (`respuesta.json`, versión 2026-12-03 14:05) **no cambia**: sigue con el embanque de
+  0,30 D sólo hasta BR 38. Para la BR 33 sus números son los menos confiables.
+
 ### Qué falta (fase 2)
 
 - Calibrar R, T y K con lluvia observada (AEMSA desde el 02/12; pedir la del 30/11 y 01/12) y los niveles medidos.
