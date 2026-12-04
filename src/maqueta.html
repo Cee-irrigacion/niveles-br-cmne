@@ -76,7 +76,7 @@ main{padding-bottom:104px}
 .sit-ico{flex:none;width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:var(--c);color:var(--s)}
 .sit-ico svg{width:34px;height:34px}
 .sit-rot{font-size:.7188rem;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--txt-2);margin:0}
-.sit-est{font-size:clamp(1.75rem,1.25rem + 3.2vw,2.5rem);font-weight:760;letter-spacing:.005em;line-height:1.05;margin:2px 0 3px;color:var(--ct);text-transform:uppercase}
+.sit-est{font-size:clamp(1.375rem,.9rem + 3.2vw,2.5rem);overflow-wrap:break-word;font-weight:760;letter-spacing:.005em;line-height:1.05;margin:2px 0 3px;color:var(--ct);text-transform:uppercase}
 .sit-txt{margin:0;font-size:.9062rem;line-height:1.4;color:var(--txt)}
 .hechos{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 12px;border-top:1px solid color-mix(in srgb,var(--c) 25%,var(--line))}
 .hecho{display:inline-flex;align-items:center;gap:6px;font-size:.7812rem;padding:5px 10px;border-radius:999px;background:var(--line-2);color:var(--txt-2);line-height:1.3}
@@ -89,16 +89,6 @@ main{padding-bottom:104px}
 .plc .que{font-size:.75rem;color:var(--txt-3);line-height:1.3}
 .plc .disp{font-size:.7812rem;color:var(--txt-2)}
 .plc .det{font-size:.8438rem;line-height:1.35;margin-top:3px}
-.mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.mgt{border:1.5px solid color-mix(in srgb,var(--c) 55%,var(--line));background:color-mix(in srgb,var(--c) 11%,var(--card));border-radius:var(--r);padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;color:var(--txt);box-shadow:var(--sh-1)}
-.mgt .br{font-weight:700;font-size:.875rem}
-.mgt .cm{font-size:clamp(1.6875rem,1.25rem + 3vw,2.25rem);font-weight:760;line-height:1.05;color:var(--ct);letter-spacing:-.02em}
-.mgt .cm.chico{font-size:clamp(1.0625rem,.75rem + 1.8vw,1.375rem);line-height:1.6}
-.mgt .u{font-size:.6875rem;color:var(--txt-3);margin-top:-2px}
-.mgt .es{display:inline-flex;align-items:center;gap:3px;font-size:.6562rem;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--ct);margin-top:3px;white-space:nowrap}
-.mgt .es svg{width:12px;height:12px;flex:none}
-.mgt .tn{display:inline-flex;align-items:center;gap:2px;font-size:.6875rem;color:var(--txt-2)}
-.mgt .tn svg{width:12px;height:12px;flex:none}
 .pend{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--sh-1)}
 .pend h3{margin:0 0 8px;font-size:.7188rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--txt-3)}
 .pend ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
@@ -106,7 +96,7 @@ main{padding-bottom:104px}
 .pend svg{width:19px;height:19px;flex:none;color:var(--ct)}
 .pend li.e-critico span,.pend li.e-desborde span{font-weight:650}
 .e-plan{--c:var(--inst);--ct:var(--inst);--s:var(--sb-inst)} .e-fin{--c:var(--st-sindato);--ct:var(--st-sindato-t);--s:var(--sb-sindato)}
-@media (max-width:22.4375em){.mg{grid-template-columns:repeat(2,minmax(0,1fr))} .pl2{grid-template-columns:1fr}}
+@media (max-width:22.4375em){.pozos{grid-template-columns:repeat(2,minmax(0,1fr))} .pl2{grid-template-columns:1fr}}
 /* Clave con la que se entró (encabezado) */
 .cuenta{margin-top:10px;display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;font-size:.7812rem;color:var(--nav-txt-2)}
 .cuenta button{background:transparent;border:1px solid rgba(255,255,255,.45);color:var(--nav-txt);border-radius:999px;padding:4px 12px;min-height:34px;font-size:.7812rem;font-weight:650}
@@ -140,17 +130,20 @@ details.mas summary{cursor:pointer;font-size:.8438rem;color:var(--inst);font-wei
 
 /* Esquema de pozos */
 .pozos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.pozo{background:none;border:1px solid transparent;border-radius:10px;padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;min-width:0}
-.pozo[aria-pressed="true"]{background:var(--line-2);border-color:var(--line)}
+.pozo{background:color-mix(in srgb,var(--c) 9%,var(--card));border:1.5px solid color-mix(in srgb,var(--c) 50%,var(--line));border-radius:var(--r);padding:8px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0;color:var(--txt)}
+.pozo[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c)}
+.pozo .cm{font-size:clamp(1.375rem,1rem + 2.6vw,2rem);font-weight:760;line-height:1.05;color:var(--ct);letter-spacing:-.02em;margin-top:2px}
+.pozo .cm{white-space:nowrap} .pozo .cm small{font-size:.5em;font-weight:650;letter-spacing:0}
+.pozo .cm.chico{font-size:clamp(1.0625rem,.75rem + 1.8vw,1.375rem);line-height:1.5}
+.pozo .sub{font-size:.6875rem;color:var(--txt-2);line-height:1.2;margin-bottom:3px}
+.pozo .pill{white-space:normal;justify-content:center}
+.pl-est{text-transform:uppercase;letter-spacing:.04em;font-size:.75rem;font-weight:750}
 .pozo .nom{font-weight:650;font-size:.9375rem}
 .pozo .plan{font-size:.6875rem;color:var(--txt-3)}
 .pozo svg.corte-svg{width:100%;max-width:96px;height:auto;display:block}
-.pozo .val{font-size:clamp(1.1875rem,.875rem + 2vw,1.5rem);font-weight:660;letter-spacing:-.02em;line-height:1.1}
-.pozo .val small{font-size:.75rem;font-weight:400;color:var(--txt-3);letter-spacing:0}
-.pozo .mar{font-size:.75rem;color:var(--txt-2);line-height:1.25}
+.pozo .val{font-size:.75rem;color:var(--txt-2);line-height:1.2}
 .pozo .ten{font-size:.7188rem;color:var(--txt-3);display:inline-flex;align-items:center;gap:2px;line-height:1.2}
 .pozo .ten svg{width:12px;height:12px;flex:none}
-.pozo .prog{font-size:.6562rem;color:var(--txt-3)}
 .sentido{font-size:.7188rem;color:var(--txt-3);margin:8px 0 0;border-top:1px dashed var(--line);padding-top:8px}
 svg text{font-family:var(--ff)}
 .pron-b{fill:var(--agua)}
@@ -339,9 +332,10 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card">
       <h2>Cómo está cada boca</h2>
-      <p class="baj">Cada columna es una boca vista de costado, desde la tapa hacia abajo (primeros 2,5 m). La raya punteada roja es el nivel crítico: cuando el agua la alcanza, corresponde pedir el plan. Tocá una boca para ver su detalle.</p>
+      <p class="baj">Cada columna es una boca vista de costado, desde la tapa hacia abajo (primeros 2,5 m). El número grande es lo que le falta al agua para llegar al nivel crítico, la raya punteada roja: cuando la alcanza, corresponde pedir el plan. Tocá una boca para ver su detalle.</p>
+      <p class="baj" id="pozos-nota"></p>
       <div class="pozos" id="pozos"></div>
-      <p class="sentido">«Faltan» = lo que le queda al agua para llegar al nivel crítico. Prog. = distancia sobre la colectora desde BR 8. El agua corre de izquierda a derecha, hacia la planta El Paramillo.</p>
+      <p class="sentido">De izquierda a derecha, como corre el agua: de BR 8 hacia la planta El Paramillo.</p>
     </section>
 
     <section class="card" id="ficha"></section>
@@ -408,7 +402,8 @@ dialog:modal{overscroll-behavior:contain}
       <ul>
         <li>El número de cada boca es la distancia de la tapa al agua, medida con cinta por personal de AySAM. Cuanto más chico, más alta está el agua.</li>
         <li>Niveles críticos: AySAM, nota EI-8095-2026. Planes A y B: Resolución 1328/26 del DGI.</li>
-        <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico, y «sin dato reciente» cuando la última medición tiene más de 2 horas con un evento en curso, o más de 8 horas sin evento. Con un plan en marcha, se indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico.</li>
+        <li>Sin un evento abierto la situación es «Funcionamiento normal» y las bocas muestran en gris lo último que se midió. Cargar una medición abre un evento; DIRCAS lo cierra cuando termina la contingencia.</li>
+        <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico y, con un evento abierto, «sin medición reciente» cuando la última medición tiene más de 2 horas. Con un plan en marcha, se indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico.</li>
         <li>«Llegaría al crítico en…» es una proyección con las dos últimas mediciones. No es una medición ni un pronóstico.</li>
         <li>La lluvia pronosticada es de Open-Meteo, un modelo con celdas de unos 10 km, y se actualiza cada hora. Avisa antes de una tormenta, pero no ve bien las tormentas puntuales: no reemplaza las rondas. Incluye Luján: su red llega a la colectora por la cabecera y lo que llueve ahí carga las bocas varias horas después.</li>
         <li id="pie-modo">Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
@@ -597,8 +592,14 @@ function finRegistro() {
 }
 const T = () => est.momento === "ahora" ? Date.now() : est.momento === "fin" ? finRegistro() : est.momento;
 const eventoAbierto = t => !!S.evento && t >= S.evento.inicio && (S.evento.fin == null || t <= S.evento.fin);
-const resumenes = t => MON.map(b => L.resumenBoca(b, mediciones(), t, eventoAbierto(t)));
-const estVisible = r => !r.ultima ? "sindato" : r.viejo ? "sindato" : r.estado;
+// calma: no hay evento abierto. Cargar una medición abre uno solo, así que sin evento no hay contingencia: la situación
+// es «Funcionamiento normal» y cada boca muestra en gris lo último que se midió, como referencia.
+const resumenes = t => MON.map(b => Object.assign(L.resumenBoca(b, mediciones(), t, eventoAbierto(t)), { calma: !eventoAbierto(t), t }));
+const estVisible = r => !r.ultima || r.viejo || r.calma ? "sindato" : r.estado;
+// Lo que dice la boca en gris: cuándo se midió (hoy, la hora; otro día, la fecha).
+const rotVisible = r => !r.ultima ? "Sin mediciones" : estVisible(r) !== "sindato" ? L.ROTULO[r.estado] :
+  "Medida " + (fDia(r.ultima.t) === fDia(r.t) ? "a las " + fHora(r.ultima.t) : "el " + fDia(r.ultima.t));
+const pillVisible = r => estVisible(r) === "sindato" ? pillI("sindato", ICO_RELOJ, rotVisible(r)) : pill(estVisible(r));
 
 function margenTxt(r) {
   if (!r.ultima) return "sin mediciones";
@@ -607,12 +608,13 @@ function margenTxt(r) {
   if (r.margenCm === 0) return "justo en el nivel crítico";
   return "pasó el crítico por " + (-r.margenCm) + " cm";
 }
-function margenCorto(r) {
-  if (!r.ultima) return "sin mediciones";
-  if (r.estado === "desborde") return "agua en la tapa";
-  if (r.margenCm > 0) return (r.margenCm === 1 ? "falta 1 cm" : "faltan " + r.margenCm + " cm");
-  if (r.margenCm === 0) return "en el crítico";
-  return "pasó por " + (-r.margenCm) + " cm";
+function margenPartes(r, pasado) {
+  if (!r.ultima) return { big: "–", sub: "sin mediciones" };
+  if (r.estado === "desborde") return { big: "Tapa", sub: pasado ? "había agua en la tapa" : "agua en la tapa", chico: true };
+  const m = r.margenCm;
+  if (m > 0) return { big: String(m), u: "cm", sub: pasado ? (m === 1 ? "faltaba" : "faltaban") + " para el crítico" : "para el crítico" };
+  if (m === 0) return { big: "0", u: "cm", sub: pasado ? "estaba en el crítico" : "en el crítico" };
+  return { big: "−" + (-m), u: "cm", sub: pasado ? "había pasado el crítico" : "pasó el crítico" };
 }
 function tendTxt(r) {
   if (!r.tend) return "";
@@ -622,8 +624,9 @@ function tendTxt(r) {
 }
 
 /* ============================ TABLERO DE SITUACIÓN ============================ */
-// Lo primero que se ve: estado general, planes, margen de cada boca y qué hay que hacer.
-// Un dato viejo nunca se muestra como si fuera de ahora: pasa a «Sin dato reciente» y dice qué marcaba.
+// Lo primero que se ve: estado general, planes y qué hay que hacer. El margen de cada boca está en el esquema.
+// Sin evento abierto: «Funcionamiento normal». Con evento, una medición vieja nunca se muestra como si fuera de ahora:
+// pasa a «Sin medición reciente» y dice qué marcaba.
 const SVG_A = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 const ICO_RELOJ = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
 const ICO_NUBE = SVG_A + '<path d="M7 17.5a4.5 4.5 0 1 1 1.4-8.8A6 6 0 0 1 19.4 11a3.3 3.3 0 0 1-.7 6.5H7z"/></svg>';
@@ -669,8 +672,10 @@ function renderTitular(R, t) {
   const peorDe = rs => rs.reduce((m, r) => L.GRAVEDAD[r.estado] > L.GRAVEDAD[m] ? r.estado : m, "normal");
 
   // ---- Estado general
+  const enEvento = eventoAbierto(t);
   let e, txt;
-  if (!vivos.length) {
+  if (!enEvento) { e = "normal"; txt = ""; }
+  else if (!vivos.length) {
     e = "sindato";
     txt = tUlt ? "Última ronda: " + fDiaHora(tUlt) + (ahora ? " (" + fEdad((t - tUlt) / 60000) + ")" : "") + ". " + (resumen(conDato) ? "Marcaba: " + resumen(conDato) + "." : "Marcaba niveles normales.") : "Todavía no hay mediciones cargadas.";
   } else {
@@ -682,10 +687,10 @@ function renderTitular(R, t) {
   // ---- Datos rápidos: edad del dato, hacia dónde va el agua, lluvia, evento
   const hechos = [];
   if (tUlt) {
-    hechos.push({ mal: ahora && viejas.length > 0, ico: ICO_RELOJ, txt: "Ronda de las " + hd(tUlt) + (ahora ? " · " + fEdad((t - tUlt) / 60000) : "") });
-    if (viejas.length && vivos.length) hechos.push({ mal: true, ico: ICO.sindato, txt: "Sin dato reciente: " + lista(viejas.map(nom)) });
+    hechos.push({ mal: ahora && enEvento && viejas.length > 0, ico: ICO_RELOJ, txt: "Última medición: " + hd(tUlt) + (ahora ? " · " + fEdad((t - tUlt) / 60000) : "") });
+    if (enEvento && viejas.length && vivos.length) hechos.push({ mal: true, ico: ICO.sindato, txt: "Sin medición reciente: " + lista(viejas.map(nom)) });
   }
-  const conTend = vivos.filter(r => r.tend), sube = conTend.filter(r => r.tend === "sube"), baja = conTend.filter(r => r.tend === "baja");
+  const conTend = enEvento ? vivos.filter(r => r.tend) : [], sube = conTend.filter(r => r.tend === "sube"), baja = conTend.filter(r => r.tend === "baja");
   if (sube.length) hechos.push({ mal: true, ico: ICO.sube, txt: sube.length > 1 && sube.length === vivos.length ? "El agua sube en las " + sube.length + " bocas" : "El agua sube en " + lista(sube.map(nom)) });
   else if (baja.length && baja.length === vivos.length) hechos.push({ ico: ICO.baja, txt: vivos.length > 1 ? "El agua baja en las " + vivos.length + " bocas" : "El agua baja" });
   else if (baja.length) hechos.push({ ico: ICO.baja, txt: "El agua baja en " + lista(baja.map(nom)) });
@@ -693,63 +698,54 @@ function renderTitular(R, t) {
   const ll = ahora ? lluviaAhora(t) : null;
   if (ll) hechos.push(ll);
   const pr = ahora ? L.pronostico(PRONOSTICO, t) : null;
-  if (pr) hechos.push(pr.viejo ? { ico: ICO_NUBE, txt: "Pronóstico sin actualizar (de hace " + fEdad(pr.edadH * 60).replace(/^hace /, "") + ")" }
-    : pr.nivel ? { mal: true, ico: ICO_NUBE, txt: "Pronóstico: " + fMm(pr.mm6) + " mm en 6 h desde " + fCuando(pr.t6, t) }
-    : { ico: ICO_NUBE, txt: pr.mm6 >= 1 ? "Pronóstico: hasta " + fMm(pr.mm6) + " mm en 6 h" : "Sin lluvia pronosticada (48 h)" });
-  const cerrado = !!S.evento && S.evento.fin != null && t > S.evento.fin;
-  if (S.evento && t >= S.evento.inicio) hechos.push({ ico: ICO_EVENTO, txt: cerrado ? "Sin evento abierto (el último cerró el " + fDiaHora(S.evento.fin) + ")" : "Evento abierto desde el " + fDiaHora(S.evento.inicio) });
+  // El pronóstico y el evento sólo aparecen cuando dicen algo: lluvia a la vista o una contingencia abierta.
+  if (pr && !pr.viejo && pr.nivel) hechos.push({ mal: true, ico: ICO_NUBE, txt: "Pronóstico: " + fMm(pr.mm6) + " mm en 6 h desde " + fCuando(pr.t6, t) });
+  if (enEvento) hechos.push({ ico: ICO_EVENTO, txt: "Evento abierto desde el " + fDiaHora(S.evento.inicio) });
 
   // ---- Planes y lo que hay que hacer
   const pend = [];
-  vivos.filter(r => r.estado === "desborde").forEach(r => pend.push({ e: "desborde", txt: nom(r) + " desborda: agua en la vía pública. Cargá la novedad y avisá al grupo." }));
+  (enEvento ? vivos : []).filter(r => r.estado === "desborde").forEach(r => pend.push({ e: "desborde", txt: nom(r) + " desborda: agua en la vía pública. Cargá la novedad y avisá al grupo." }));
   const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
   const tarjeta = k => {
     const bocas = R.filter(r => r.boca.plan === k), vb = bocas.filter(r => r.ultima && !r.viejo);
     const enCrit = vb.filter(r => r.estado === "critico" || r.estado === "desborde"), cerca = vb.filter(r => r.estado === "atencion");
     const Pk = P[k], desde = Pk.desde != null ? hd(Pk.desde) : "";
-    const sit = resumen(vb) || (vb.length ? (vb.length > 1 ? "Sus bocas, lejos del crítico" : nom(vb[0]) + " lejos del crítico") : "Sin dato reciente de " + lista(bocas.map(nom)));
+    const sit = resumen(vb) || (vb.length ? (vb.length > 1 ? "Sus bocas, lejos del crítico" : nom(vb[0]) + " lejos del crítico") : "Sin medición reciente de " + lista(bocas.map(nom)));
     const cau = k === "B" && Pk.caudal != null ? ", " + fNum(Pk.caudal) + " l/s" + (Pk.rpm != null ? " a " + fNum(Pk.rpm) + " rpm" : "") : "";
-    let es, ico, pil, det;
+    // Activado (rojo) o No activado (verde). Con un evento abierto, además: pedido o autorizado (ámbar) y «Activar» (rojo).
+    let es = "normal", ico = ICO.ok, pil = "No activado", det = "";
     if (Pk.estado === "activo") {
-      es = "plan"; ico = ICO_MARCHA; pil = k === "A" ? "En marcha" : "Encendida";
+      es = "critico"; ico = ICO_MARCHA; pil = "Activado";
       det = (k === "A" ? "Derivando" : "Motobomba encendida") + " desde las " + desde + cau + ".";
       const rc = L.recuperacion(MON.filter(b => b.plan === k), mediciones(), t);
       if (rc && rc.tRecupera >= Pk.desde) {
         if (t >= rc.tCorte) {
-          es = "atencion"; ico = ICO.atencion; pil = "Cortar";
           det += " Nivel recuperado a las " + hd(rc.tRecupera) + ": corresponde cortar.";
-          if (!cerrado) pend.push({ e: "atencion", txt: "Cortar el Plan " + k + ": el nivel se recuperó a las " + hd(rc.tRecupera) + " y ya pasó la hora de margen." });
+          if (enEvento) pend.push({ e: "atencion", txt: "Cortar el Plan " + k + ": el nivel se recuperó a las " + hd(rc.tRecupera) + " y ya pasó la hora de margen." });
         } else det += " Nivel recuperado: se puede cortar a las " + hd(rc.tCorte) + ".";
-      } else if (enCrit.length) det += " " + sit + ".";
-    } else if (k === "B" && (Pk.estado === "pedido" || Pk.estado === "autorizado")) {
+      }
+    } else if (enEvento && k === "B" && (Pk.estado === "pedido" || Pk.estado === "autorizado")) {
       const pedido = Pk.estado === "pedido";
-      es = cerrado ? "fin" : "atencion"; ico = cerrado ? ICO_PARADO : ICO.atencion; pil = pedido ? "Pedido" : "Autorizado";
-      det = (pedido ? "Autorización pedida a las " : "Autorizado a las ") + desde + (ahora && !cerrado ? " (" + fEdad((t - Pk.desde) / 60000) + ")" : "") + cau + ". " +
-        (cerrado ? "Sin respuesta cargada; el evento ya cerró." : pedido ? "Sin respuesta todavía." : "Motobomba sin encender.");
-      if (!cerrado) pend.push({ e: "atencion", txt: pedido ? "Autorizar o rechazar el Plan B: pedido a las " + desde + (ahora ? ", " + fEdad((t - Pk.desde) / 60000) : "") + "." : "Plan B autorizado a las " + desde + ": falta cargar que se encendió la motobomba." });
-    } else if (enCrit.length && !cerrado) {
+      es = "atencion"; ico = ICO.atencion; pil = pedido ? "Pedido" : "Autorizado";
+      det = (pedido ? "Autorización pedida a las " : "Autorizado a las ") + desde + (ahora ? " (" + fEdad((t - Pk.desde) / 60000) + ")" : "") + cau + ".";
+      pend.push({ e: "atencion", txt: pedido ? "Autorizar o rechazar el Plan B: pedido a las " + desde + (ahora ? ", " + fEdad((t - Pk.desde) / 60000) : "") + "." : "Plan B autorizado a las " + desde + ": falta cargar que se encendió la motobomba." });
+    } else if (enEvento && enCrit.length) {
       es = "critico"; ico = ICO.critico; pil = k === "A" ? "Activar" : "Pedirlo";
       det = sit + ".";
       pend.push({ e: "critico", txt: k === "A" ? "Activar el Plan A (derivación al predio Oltra): " + sit + "." : "Pedir la autorización del Plan B al Subdelegado del Río Mendoza: " + sit + "." });
-    } else if (Pk.estado === "finalizado" || Pk.estado === "rechazado") {
-      es = "fin"; ico = ICO_PARADO; pil = Pk.estado === "rechazado" ? "Rechazado" : k === "A" ? "Terminado" : "Apagada";
-      det = (Pk.estado === "rechazado" ? "Pedido rechazado a las " : k === "A" ? "Terminó a las " : "Motobomba apagada a las ") + desde + ". " + sit + ".";
-    } else {
-      es = cerca.length ? "atencion" : vb.length ? "normal" : "sindato"; ico = cerca.length ? ICO.atencion : ICO_ESPERA; pil = cerca.length ? "En alerta" : "En espera";
-      det = sit + ".";
     }
-    return '<div class="plc e-' + es + '"><div class="plc-cab"><b>Plan ' + k + "</b>" + pillI(es, ico, pil) + "</div>" +
+    return '<div class="plc e-' + es + '"><div class="plc-cab"><b>Plan ' + k + '</b><span class="pill pl-est e-' + es + '">' + ico + esc(pil) + "</span></div>" +
       '<span class="que">' + (k === "A" ? "Derivación al predio Oltra por el Ramo 12" : "Motobomba al Canal Pescara") + "</span>" +
       '<span class="disp">Lo dispara' + (bocas.length > 1 ? "n " : " ") + esc(lista(bocas.map(nom))) + "</span>" +
-      '<span class="det">' + esc(det) + "</span></div>";
+      (det ? '<span class="det">' + esc(det) + "</span>" : "") + "</div>";
   };
   const planes = tarjeta("A") + tarjeta("B");
-  vivos.filter(r => r.eta != null && r.eta <= 120 && r.estado !== "critico" && r.estado !== "desborde").sort((a, b) => a.eta - b.eta)
+  (enEvento ? vivos : []).filter(r => r.eta != null && r.eta <= 120 && r.estado !== "critico" && r.estado !== "desborde").sort((a, b) => a.eta - b.eta)
     .forEach(r => pend.push({ e: "atencion", txt: nom(r) + " llegaría al crítico " + (r.eta < 2 ? "en minutos" : "en unos " + Math.round(r.eta) + " min") + " si sigue subiendo a este ritmo." }));
   // Pedir ronda sólo si hace falta: con un evento abierto o si lo último que se supo no era normal.
-  if (ahora && conDato.length && viejas.length && (eventoAbierto(t) || conDato.some(r => L.GRAVEDAD[r.estado] >= L.GRAVEDAD.atencion))) {
+  if (ahora && enEvento && conDato.length && viejas.length) {
     const todoNormal = conDato.every(r => r.estado === "normal") && P.A.estado !== "activo" && P.B.estado !== "activo";
-    pend.push({ e: "atencion", txt: (viejas.length === R.length ? "Pedir una ronda nueva: la última es de las " + hd(tUlt) + " (" + fEdad((t - tUlt) / 60000) + ")." : "Pedir medición de " + lista(viejas.map(nom)) + ": no tiene" + (viejas.length > 1 ? "n" : "") + " dato reciente.") +
+    pend.push({ e: "atencion", txt: (viejas.length === R.length ? "Pedir una ronda nueva: la última es de las " + hd(tUlt) + " (" + fEdad((t - tUlt) / 60000) + ")." : "Pedir medición de " + lista(viejas.map(nom)) + ": no tiene" + (viejas.length > 1 ? "n" : "") + " medición reciente.") +
       (todoNormal && eventoAbierto(t) ? " Marcaba niveles normales: si la contingencia terminó, DIRCAS cierra el evento." : "") });
   }
   // Lluvia pronosticada: anticipar una ronda antes de que empiece.
@@ -768,37 +764,22 @@ function renderTitular(R, t) {
   }
   pend.sort((a, b) => L.GRAVEDAD[b.e] - L.GRAVEDAD[a.e]);
 
-  // ---- Margen de cada boca
-  const tile = r => {
-    const es = estVisible(r), b = r.boca;
-    let big, chico = false;
-    if (!r.ultima) big = "–";
-    else if (r.estado === "desborde") { big = "Tapa"; chico = true; }
-    else big = r.margenCm < 0 ? "−" + (-r.margenCm) : String(r.margenCm);
-    const rot = es === "sindato" ? (r.ultima ? "Dato viejo" : "Sin dato") : L.ROTULO[es];
-    const pie = r.ultima && r.viejo ? esc(fEdad(r.edadMin)) : r.tend ? ICO[r.tend] + (r.tend === "estable" ? "estable" : r.tend) : r.ultima ? fHora(r.ultima.t) : "";
-    return '<button type="button" class="mgt e-' + es + '" data-br="' + b.br + '" aria-label="BR ' + b.br + ": " + esc(rot) + ", " + esc(margenTxt(r)) + '. Ver detalle">' +
-      '<span class="br">BR ' + b.br + '</span><span class="cm num' + (chico ? " chico" : "") + '">' + big + '</span><span class="u">' + (chico ? "desborda" : "cm") + "</span>" +
-      '<span class="es">' + ICO[es] + esc(rot) + '</span><span class="tn">' + pie + "</span></button>";
-  };
-
   const el = $("#titular");
   // Se anuncia sólo cuando cambia el estado general mirando «ahora», no en cada actualización.
-  const rotGral = e === "sindato" ? "Sin dato reciente" : L.ROTULO[e];
-  if (ahora && ultimoAnuncio !== null && ultimoAnuncio !== rotGral) avisar("Situación general: " + rotGral + ". " + txt);
+  const rotGral = e === "normal" ? "Funcionamiento normal" : e === "sindato" ? "Sin medición reciente" : L.ROTULO[e];
+  if (ahora && ultimoAnuncio !== null && ultimoAnuncio !== rotGral) avisar("Situación general: " + rotGral + (txt ? ". " + txt : "."));
   if (ahora) ultimoAnuncio = rotGral;
   el.innerHTML =
     (ahora ? "" : '<p class="aviso repaso">Repaso del registro: ' + fFecha(t) + " a las " + fHora(t) + ". No es la situación de hoy.</p>") +
     '<div class="sit e-' + e + '"><div class="sit-cab"><div class="sit-ico">' + ICO[e] + "</div><div>" +
     '<p class="sit-rot">' + (ahora ? "Situación general · ahora" : "Situación general · " + fDia(t) + " " + fHora(t)) + "</p>" +
-    '<h2 class="sit-est">' + esc(e === "sindato" ? "Sin dato reciente" : L.ROTULO[e]) + '</h2><p class="sit-txt">' + esc(txt) + "</p></div></div>" +
+    '<h2 class="sit-est">' + esc(rotGral) + "</h2>" + (txt ? '<p class="sit-txt">' + esc(txt) + "</p>" : "") + "</div></div>" +
     (hechos.length ? '<div class="hechos">' + hechos.map(h => '<span class="hecho' + (h.mal ? " mal" : "") + '">' + h.ico + esc(h.txt) + "</span>").join("") + "</div>" : "") + "</div>" +
     '<div class="pl2">' + planes + "</div>" +
-    '<p class="rot" style="margin:2px 0 -4px">Margen al nivel crítico · tocá una boca para ver su detalle</p>' +
-    '<div class="mg">' + R.map(tile).join("") + "</div>" +
-    '<div class="pend"><h3>' + (ahora ? "Qué hay que hacer" : "Lo que estaba pendiente") + "</h3>" +
+    // Sin evento y sin nada que hacer no se muestra la caja: menos ruido en tiempo normal.
+    (pend.length || enEvento ? '<div class="pend"><h3>' + (ahora ? "Qué hay que hacer" : "Lo que estaba pendiente") + "</h3>" +
     (pend.length ? "<ol>" + pend.map(p => '<li class="e-' + p.e + '">' + ICO[p.e] + "<span>" + esc(p.txt) + "</span></li>").join("") + "</ol>"
-      : '<p class="nada e-normal">' + ICO.ok + "<span>Nada pendiente.</span></p>") + "</div>";
+      : '<p class="nada e-normal">' + ICO.ok + "<span>Nada pendiente.</span></p>") + "</div>" : "");
 }
 
 /* ============================ MOMENTOS ============================ */
@@ -837,18 +818,20 @@ function pozoSVG(r, e) {
 }
 function renderEsquema(R, t) {
   $("#pozos").innerHTML = R.map(r => {
-    const e = estVisible(r), b = r.boca;
-    const rot = e === "sindato" ? (r.ultima ? "Dato viejo" : "Sin dato") : L.ROTULO[e];
-    const val = r.ultima ? L.fmtM(r.ultima.d) + " <small>m</small>" : "–";
+    const e = estVisible(r), b = r.boca, gris = e === "sindato" && !!r.ultima, mp = margenPartes(r, gris);
     let ten = "";
-    if (r.ultima && r.viejo) ten = '<span class="ten">' + fEdad(r.edadMin) + "</span>";
-    else if (r.tend) ten = '<span class="ten" title="' + (r.tend === "sube" ? "El agua sube" : r.tend === "baja" ? "El agua baja" : "Estable") + '">' + ICO[r.tend] + (r.tend === "estable" ? "" : r.tend + " ") + esc(tendTxt(r)) + "</span>";
-    return '<button type="button" class="pozo" data-br="' + b.br + '" aria-pressed="' + (est.sel === b.br) + '" aria-label="BR ' + b.br + ": " + esc(rot) + ", " + (r.ultima ? L.fmtM(r.ultima.d) + " metros de la tapa al agua, " + esc(margenTxt(r)) : "sin mediciones") + '">' +
+    if (gris) ten = '<span class="ten">' + ICO_RELOJ + esc(fEdad(r.edadMin)) + "</span>";
+    else if (r.tend) ten = '<span class="ten">' + ICO[r.tend] + (r.tend === "estable" ? "estable" : r.tend + " " + esc(tendTxt(r))) + "</span>";
+    return '<button type="button" class="pozo e-' + e + '" data-br="' + b.br + '" aria-pressed="' + (est.sel === b.br) + '" aria-label="BR ' + b.br + ": " + esc(rotVisible(r)) + ", " +
+      (r.ultima ? L.fmtM(r.ultima.d) + " metros de la tapa al agua, " + esc(mp.big + " " + (mp.u || "") + " " + mp.sub) : "sin mediciones") + '">' +
       '<span class="nom">BR ' + b.br + '</span><span class="plan">Plan ' + b.plan + "</span>" + pozoSVG(r, e) +
-      '<span class="val num">' + val + "</span>" + pill(e, rot) +
-      '<span class="mar">' + esc(margenCorto(r)) + "</span>" + ten +
-      '<span class="prog num">prog. ' + fNum(b.prog) + " m</span></button>";
+      '<span class="cm num' + (mp.chico ? " chico" : "") + '">' + esc(mp.big) + (mp.u ? "<small> " + mp.u + "</small>" : "") + '</span><span class="sub">' + esc(mp.sub) + "</span>" +
+      (gris ? "" : pillVisible(r)) + ten +
+      '<span class="val num">' + (r.ultima ? L.fmtM(r.ultima.d) + " m de la tapa" : "") + "</span></button>";
   }).join("");
+  const gris = R.filter(r => r.ultima && estVisible(r) === "sindato");
+  $("#pozos-nota").textContent = !gris.length ? "" : R[0].calma ? "No hay un evento abierto: en gris, lo último que se midió en cada boca."
+    : "En gris, las bocas sin medición reciente: es lo último que se midió.";
 }
 
 /* ============================ FICHA ============================ */
@@ -912,7 +895,7 @@ function renderFicha(R, t) {
     return "<tr><td>" + fDia(m.t) + " " + fHora(m.t) + '</td><td class="n">' + L.fmtM(m.d) + '</td><td class="n">' + L.fmtM(mc / 100) + "</td><td>" + pill(L.estado(m.d, b.crit, m.des)) + "</td><td>" + esc(m.por) + (m.obs ? " · " + esc(m.obs) : "") + extrasMed(m, fc) + "</td></tr>";
   }).join("");
   $("#ficha").innerHTML =
-    '<div class="ficha-cab"><div><h2>BR ' + b.br + " · " + esc(b.ubic || "") + "</h2><p>Boca " + b.mslink + " de AySAM · progresiva " + fNum(b.prog) + " m · dispara el Plan " + b.plan + "</p></div>" + pill(e, e === "sindato" ? (r.ultima ? "Dato viejo" : "Sin dato") : null) + "</div>" +
+    '<div class="ficha-cab"><div><h2>BR ' + b.br + " · " + esc(b.ubic || "") + "</h2><p>Boca " + b.mslink + " de AySAM · progresiva " + fNum(b.prog) + " m · dispara el Plan " + b.plan + "</p></div>" + pillVisible(r) + "</div>" +
     '<dl class="datos"><div><dt>De la tapa al agua</dt><dd class="num">' + (r.ultima ? L.fmtM(r.ultima.d) + " m" : "–") + (r.ultima ? " <small>" + fHora(r.ultima.t) + "</small>" : "") + "</dd></div>" +
     '<div><dt>Nivel crítico</dt><dd class="num">' + L.fmtM(b.crit) + " m</dd></div>" +
     '<div><dt>Margen</dt><dd class="num">' + (r.ultima ? (r.margenCm > 0 ? r.margenCm + " cm" : r.margenCm === 0 ? "0 cm" : "−" + (-r.margenCm) + " cm") : "–") + "</dd></div>" +
@@ -1083,7 +1066,7 @@ function renderMapa(R) {
   svg.innerHTML = g;
   $$("#presets .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.p === est.preset)));
   $("#leyenda").innerHTML =
-    ["normal", "atencion", "critico", "desborde", "sindato"].map(e => '<span class="e-' + e + '"><i style="width:12px;height:12px;border-radius:50%;background:var(--c)"></i>' + (e === "sindato" ? "Sin dato reciente" : L.ROTULO[e]) + "</span>").join("") +
+    ["normal", "atencion", "critico", "desborde", "sindato"].map(e => '<span class="e-' + e + '"><i style="width:12px;height:12px;border-radius:50%;background:var(--c)"></i>' + (e === "sindato" ? "Sin medición actual" : L.ROTULO[e]) + "</span>").join("") +
     '<span><i style="width:18px;height:3px;background:var(--cloaca)"></i>Colectora (BR 8 a BR 40)</span>' +
     '<span><i style="width:18px;border-top:2px dashed var(--inst)"></i>Recorrido del Plan A</span>' +
     '<span><i style="width:18px;height:2px;background:var(--agua)"></i>Ramo 12</span>' +
@@ -1262,7 +1245,6 @@ function seleccionar(br, irAFicha) {
 }
 $("#momentos").addEventListener("click", ev => { const c = ev.target.closest(".chip"); if (!c) return; const m = c.dataset.m; est.momento = m === "fin" || m === "ahora" ? m : +m; renderVer(); });
 $("#pozos").addEventListener("click", ev => { const p = ev.target.closest(".pozo"); if (p) seleccionar(+p.dataset.br, false); });
-$("#titular").addEventListener("click", ev => { const m = ev.target.closest(".mgt"); if (m) seleccionar(+m.dataset.br, true); });
 $("#ficha").addEventListener("click", ev => { const c = ev.target.closest("#rangos .chip"); if (!c) return; est.rango = c.dataset.r === "todo" ? "todo" : +c.dataset.r; renderFicha(resumenes(T()), T()); });
 
 /* ============================ VISTA CARGAR ============================ */
