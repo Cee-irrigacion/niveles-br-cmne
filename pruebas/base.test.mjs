@@ -13,7 +13,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 // Roles que existen en Supabase.
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql", "05_pronostico.sql", "06_modelo.sql", "07_contingencias.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
+for (const f of ["01_esquema.sql", "02_capas.sql", "03_fotos.sql", "04_lluvia.sql", "05_pronostico.sql", "06_modelo.sql", "07_contingencias.sql", "08_foto_novedad.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, "base", f), "utf8"));
 await db.exec(`
   insert into bocas (br, lon, lat, progresiva_m, profundidad_m, nivel_critico_m, plan, monitoreada) values
     (1, -68.70, -32.90, 0, 5.00, 0.70, 'A', true),
@@ -280,4 +280,41 @@ test("Contingencias: la clave de sensor carga lluvia y pronóstico oficial sin r
   assert.deepEqual(p.dias.map((x) => [x.fecha, x.texto, Number(x.min), x.alerta, x.cielo]),
     [[hoy, "Tormentas fuertes por la tarde.", -2.5, 0, "Inestable"], [man, "Despejado.", 15, 1, "Despejado"]]);
   await falla(comoAnon("select app_pronostico_oficial($1)", [SENSOR]), /Clave incorrecta/);
+});
+
+test("motobomba encendida: con clave de carga sólo entra con la foto del clorinador, y las dos van juntas", async () => {
+  const jpeg = Buffer.alloc(3000, 5); jpeg[0] = 0xff; jpeg[1] = 0xd8; jpeg[2] = 0xff;
+  const ahora = new Date().toISOString();
+  const nov = { cliente_id: uuid(), tipo: "b_encendido", t: ahora, caudal: 180 };
+  const foto = { cliente_id: uuid(), t: ahora, datos: jpeg.toString("base64"), ancho: 800, alto: 600 };
+  // Sin foto: la clave de carga no puede; la de admin sí (DIRCAS cargando algo atrasado).
+  await falla(comoAnon("select app_cargar_novedad($1, 'Técnico Uno', $2::jsonb)", [CARGA, JSON.stringify(nov)]), /foto del clorinador/);
+  const otra = { ...nov, cliente_id: uuid() };
+  assert.equal((await comoAnon("select app_cargar_novedad($1, 'DIRCAS', $2::jsonb)", [ADMIN, JSON.stringify(otra)])).guardada, true);
+  // Otras novedades siguen sin foto.
+  assert.equal((await comoAnon("select app_cargar_novedad($1, 'Técnico Uno', $2::jsonb)", [CARGA, JSON.stringify({ cliente_id: uuid(), tipo: "aviso", t: ahora, txt: "Prueba" })])).guardada, true);
+
+  const q = "select app_cargar_novedad_foto($1, 'Técnico Uno', $2::jsonb, $3::jsonb)";
+  // Foto mala: no entra ni la foto ni la novedad.
+  const png = Buffer.alloc(2000, 7); png.write("\x89PNG", 0, "latin1");
+  await falla(comoAnon(q, [CARGA, JSON.stringify(nov), JSON.stringify({ ...foto, datos: png.toString("base64") })]), /JPEG/);
+  assert.equal(Number(await uno("select count(*) from novedades where cliente_id = $1", [nov.cliente_id])), 0);
+  // Bien: entran las dos; un reintento no duplica.
+  const r = await comoAnon(q, [CARGA, JSON.stringify(nov), JSON.stringify(foto)]);
+  assert.deepEqual([r.guardada, r.foto], [true, true]);
+  const r2 = await comoAnon(q, [CARGA, JSON.stringify(nov), JSON.stringify(foto)]);
+  assert.deepEqual([r2.guardada, r2.foto], [false, false]);
+  // Después de la llamada, la exigencia sigue en pie.
+  await falla(comoAnon("select app_cargar_novedad($1, 'Técnico Uno', $2::jsonb)", [CARGA, JSON.stringify({ ...nov, cliente_id: uuid() })]), /foto del clorinador/);
+
+  const nid = await uno("select id from novedades where cliente_id = $1", [nov.cliente_id]);
+  const l = await comoAnon("select app_fotos($1)", [ADMIN]);
+  assert.equal(l.novedad_foto, true);
+  const f = l.fotos.find((x) => x.nov === nid);
+  assert.ok(f && f.med === null && f.br === null);
+  const v = await comoAnon("select app_foto($1, $2)", [CARGA, f.id]);
+  assert.deepEqual([v.nov, v.datos], [nid, jpeg.toString("base64")]);
+  await falla(db.query("insert into fotos (cliente_id, tomada_en, datos, cargado_por) values (gen_random_uuid(), now(), $1, 'Prueba')", [jpeg]), /fotos_de_una_cosa/);
+  // Se puede volver a correr.
+  await db.exec(fs.readFileSync(path.join(RAIZ, "base", "08_foto_novedad.sql"), "utf8"));
 });

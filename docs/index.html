@@ -123,6 +123,9 @@ main{padding-bottom:104px}
 .acc button small{font-weight:400;font-size:.75rem;color:var(--txt-3)}
 .acc button.arm{border-color:var(--inst);background:var(--inst);color:var(--sb-inst)}
 .acc button.arm small{color:#fff;font-weight:650}
+.n-foto{margin-top:10px;padding:10px 12px;border:1.5px dashed var(--inst);border-radius:12px}
+.n-foto p{margin:0 0 8px;font-size:.875rem}
+.n-foto.con-foto{border-style:solid;border-color:var(--line)}
 #n-otras .btn.arm{border-color:var(--inst);background:var(--inst);color:var(--sb-inst)}
 details.mas{margin-top:10px;border-top:1px solid var(--line-2);padding-top:8px}
 details.mas summary{cursor:pointer;font-size:.8438rem;color:var(--inst);font-weight:650;min-height:36px;display:flex;align-items:center}
@@ -456,6 +459,10 @@ dialog:modal{overscroll-behavior:contain}
       <p class="baj">Tocá lo que pasó y tocá de nuevo para confirmar. Se guarda con la hora de ahora.</p>
       <div class="acc" id="n-acc"></div>
       <div class="fila-btn" id="n-otras" style="margin-top:8px"></div>
+      <div class="n-foto" id="n-foto" hidden>
+        <p id="nf-tit"><b>Foto del clorinador funcionando</b> · obligatoria</p>
+        <div class="fila-btn"><label class="btn foto-btn" id="nf-btn"><span id="nf-txt">Sacar la foto</span><input type="file" accept="image/*" capture="environment" id="nf-in" aria-describedby="nf-tit"></label><span class="mini" id="nf-mini"></span></div>
+      </div>
       <details class="mas" id="n-mas">
         <summary>Otra hora, caudal o detalle (opcional)</summary>
         <div class="dos" style="margin-top:6px">
@@ -1146,10 +1153,10 @@ dialog:modal{overscroll-behavior:contain}
     /* ---------- Cola de envíos ---------- */
     const cola = () => leer("cola", []);
     const guardarCola = (c) => escribir("cola", c);
-    const FN = { ronda: "app_cargar_ronda", novedad: "app_cargar_novedad", anular: "app_anular", foto: "app_cargar_foto" };
+    const FN = { ronda: "app_cargar_ronda", novedad: "app_cargar_novedad", novedad_foto: "app_cargar_novedad_foto", anular: "app_anular", foto: "app_cargar_foto" };
     let nro = 0;
 
-    // item: { tipo: "ronda" | "novedad" | "anular" | "foto", args: {...sin p_clave...}, ...lo que la app quiera recordar }
+    // item: { tipo: "ronda" | "novedad" | "novedad_foto" | "anular" | "foto", args: {...sin p_clave...}, ...lo que la app quiera recordar }
     // Si no hay lugar en el celular para guardarlo, corta con un error marcado .lleno (no se pierde en silencio).
     function encolar(item) {
       const c = cola();
@@ -1254,7 +1261,7 @@ function colaMed() {
   return out;
 }
 function colaNov() {
-  return con.cola().filter(it => it.tipo === "novedad").map(it => { const n = it.args.p_n;
+  return con.cola().filter(it => it.tipo === "novedad" || it.tipo === "novedad_foto").map(it => { const n = it.args.p_n;
     return { id: "cola-" + n.cliente_id, t: Date.parse(n.t), tipo: n.tipo, br: n.br, caudal: n.caudal, rpm: n.rpm, vol: n.vol, txt: it.texto || n.txt || "", por: it.args.p_por + (it.estado === "rechazado" ? " (rechazada: " + it.error + ")" : " (pendiente de envío)"), origen: "cola", anulada: it.estado === "rechazado", cola: it }; });
 }
 // Pasa lo que devolvió la base al formato que usa la pantalla.
@@ -1275,12 +1282,14 @@ function aplicarServidor(r) {
   };
   // Fotos (sin la imagen: se baja al tocarla) y distancia del celular a la boca, por medición.
   const ex = d.extras || {}; FOTOS_OK = !!d.extras;
-  FOTOS = {}; (ex.fotos || []).forEach(f => { (FOTOS[f.med] = FOTOS[f.med] || []).push(f.id); });
+  FOTO_NOV_OK = !!ex.novedad_foto;
+  FOTOS = {}; FOTOS_NOV = {};
+  (ex.fotos || []).forEach(f => { const o = f.med ? FOTOS : f.nov ? FOTOS_NOV : null, k = f.med || f.nov; if (o) (o[k] = o[k] || []).push(f.id); });
   LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null; PRONOSTICO = d.pronostico || null; OFICIAL = d.oficial || null;
   MODELO = r.modelo && r.modelo.tabla && r.modelo.miembros ? r.modelo : null; predCache = null;
   UBIC = {}; (ex.gps || []).forEach(g => { UBIC[g.med] = g; });
 }
-let FOTOS = {}, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, PRONOSTICO = null, OFICIAL = null, MODELO = null, predCache = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
+let FOTOS = {}, FOTOS_NOV = {}, FOTO_NOV_OK = false, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, PRONOSTICO = null, OFICIAL = null, MODELO = null, predCache = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
 // Fotos que todavía están en la cola del celular, por cliente_id de la medición.
 function fotosCola() { const o = {}; if (REAL) con.cola().forEach(x => { if (x.tipo === "foto") (o[x.args.p_f.de] = o[x.args.p_f.de] || []).push(x.idCola); }); return o; }
 
@@ -1821,16 +1830,19 @@ async function verFoto(id, deCola) {
     let f;
     if (deCola) { const x = con.cola().find(y => y.idCola === id); if (!x) throw new Error("La foto ya no está en el celular."); f = { datos: x.args.p_f.datos, br: x.br, t: Date.parse(x.args.p_f.t), por: x.args.p_por + " (sin enviar)" }; }
     else { f = fotoCache.get(id) || await con.rpc("app_foto", { p_clave: con.sesion().clave, p_id: id }); fotoCache.set(id, f); }
-    img.src = "data:image/jpeg;base64," + f.datos; img.alt = "Foto de la BR " + f.br; img.hidden = false;
-    pie.textContent = "BR " + f.br + " · " + fDiaHora(f.t) + " · " + f.por;
+    const que = f.br ? "BR " + f.br : "Clorinador";
+    img.src = "data:image/jpeg;base64," + f.datos; img.alt = "Foto: " + que; img.hidden = false;
+    pie.textContent = que + " · " + fDiaHora(f.t) + " · " + f.por;
   } catch (e) {
     pie.textContent = e.red ? "Sin señal: la foto se puede ver cuando vuelva la conexión." : e.message;
   }
 }
-$("#ficha").addEventListener("click", ev => {
+const clicFoto = ev => {
   const a = ev.target.closest("[data-ver-foto]"), c = ev.target.closest("[data-ver-cola]");
   if (a) verFoto(+a.dataset.verFoto, false); else if (c) verFoto(c.dataset.verCola, true);
-});
+};
+$("#ficha").addEventListener("click", clicFoto);
+$("#novedades").addEventListener("click", clicFoto);
 // closedby="any" cierra el diálogo al tocar afuera. Safari todavía no lo tiene: ahí se mira si el toque
 // cayó fuera del recuadro (tocar el margen interno del diálogo no lo cierra).
 if (!("closedBy" in HTMLDialogElement.prototype)) $("#d-foto").addEventListener("click", ev => {
@@ -1978,7 +1990,9 @@ function renderNovedades(t) {
     const post = n.t > t, extra = [];
     if (n.caudal != null) extra.push(fNum(n.caudal) + " l/s"); if (n.rpm != null) extra.push(fNum(n.rpm) + " rpm"); if (n.vol != null) extra.push(fNum(n.vol) + " m³ acumulados");
     return '<li class="' + (post ? "fut" : "") + '"><time class="num">' + fHora(n.t) + "<small>" + fDia(n.t) + (n.aprox ? " aprox." : "") + "</small></time><div><p>" + (n.anulada ? "<s>" : "") + esc(n.txt) + (n.anulada ? "</s> (anulada)" : "") + "</p>" +
-      '<span class="quien">' + (extra.length ? esc(extra.join(" · ")) + " · " : "") + esc(n.por) + (post ? " · posterior al momento que estás viendo" : "") + "</span></div></li>";
+      '<span class="quien">' + (extra.length ? esc(extra.join(" · ")) + " · " : "") + esc(n.por) + (post ? " · posterior al momento que estás viendo" : "") + "</span>" +
+      (FOTOS_NOV[n.id] || []).map(id => ' <button type="button" class="btn chi" data-ver-foto="' + id + '">' + ICO_CAM + "Foto</button>").join("") +
+      (n.cola && n.cola.tipo === "novedad_foto" ? ' <button type="button" class="btn chi" data-ver-cola="' + esc(n.cola.idCola) + '">' + ICO_CAM + "Foto (sin enviar)</button>" : "") + "</div></li>";
   }).join("") || "<li><span></span><p>Sin novedades cargadas.</p></li>";
 }
 function filasPlanilla() {
@@ -2345,7 +2359,7 @@ function archivoFoto(f, t) {
   const bin = atob(f.datos), b = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
   const p = partes(t);
-  return new File([b], "BR" + f.br + "_" + p.anio + dos(p.mes) + dos(p.dia) + "_" + dos(p.hora) + dos(p.min) + ".jpg", { type: "image/jpeg" });
+  return new File([b], (f.nombre || "BR" + f.br) + "_" + p.anio + dos(p.mes) + dos(p.dia) + "_" + dos(p.hora) + dos(p.min) + ".jpg", { type: "image/jpeg" });
 }
 
 // Intenta mandar lo que está en la cola y muestra cómo quedó lo recién cargado.
@@ -2410,20 +2424,25 @@ function accionesAhora(P) {
     chicas: b === "pedido" ? ["b_rechazado"] : b === "activo" ? ["b_caudal"] : [],
   };
 }
-let nSel = null;
+// Novedades que piden foto (la base también las exige: base/08_foto_novedad.sql).
+const FOTO_NOV = { b_encendido: "la foto del clorinador funcionando" };
+let nSel = null, fotoNov = null;
+const pideFoto = k => REAL && FOTO_NOV_OK && !!FOTO_NOV[k];
 function planesAhora() { const t = Date.now(); return L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t); }
 function renderAcciones() {
   const A = accionesAhora(planesAhora());
   if (nSel && !A.grandes.concat(A.chicas).includes(nSel)) nSel = null;   // cambió el estado de los planes
   $("#n-acc").innerHTML = A.grandes.map(k => {
     const on = k === nSel;
-    return '<button type="button" data-n="' + k + '" class="' + (on ? "arm" : "") + '" aria-pressed="' + on + '"><span>' + esc(ACC[k][0]) + "</span><small>" + esc(on ? "Tocá de nuevo para guardar" : ACC[k][1]) + "</small></button>";
+    const sub = !on ? ACC[k][1] : pideFoto(k) && !fotoNov ? "Falta la foto del clorinador" : "Tocá de nuevo para guardar";
+    return '<button type="button" data-n="' + k + '" class="' + (on ? "arm" : "") + '" aria-pressed="' + on + '"><span>' + esc(ACC[k][0]) + "</span><small>" + esc(sub) + "</small></button>";
   }).join("");
   $("#n-otras").hidden = !A.chicas.length;
   $("#n-otras").innerHTML = A.chicas.map(k => {
     const on = k === nSel;
     return '<button type="button" data-n="' + k + '" class="btn chi' + (on ? " arm" : "") + '" aria-pressed="' + on + '">' + esc(on ? "Tocá de nuevo para guardar" : ACC[k][0]) + "</button>";
   }).join("");
+  $("#n-foto").hidden = !pideFoto(nSel); $("#n-foto").classList.toggle("con-foto", !!fotoNov);
   const conCaudal = ["b_pedido", "b_autorizado", "b_encendido", "b_caudal"].includes(nSel);
   $("#l-caudal").hidden = !conCaudal; $("#l-rpm").hidden = !conCaudal;
 }
@@ -2437,10 +2456,26 @@ const elegirNovedad = ev => {
     if (k === "aviso") $("#n-txt").focus(); else if (k === "b_caudal") $("#n-caudal").focus();
     return;
   }
+  // Segundo toque sin la foto: abre la cámara (el toque es el gesto que el navegador pide para abrirla).
+  if (pideFoto(k) && !fotoNov) { $("#nf-in").click(); return; }
   guardarNovedad(k);
 };
 $("#n-acc").addEventListener("click", elegirNovedad);
 $("#n-otras").addEventListener("click", elegirNovedad);
+$("#nf-btn").insertAdjacentHTML("afterbegin", ICO_CAM);
+function mostrarFotoNov() {
+  $("#nf-txt").textContent = fotoNov ? "Otra foto" : "Sacar la foto";
+  $("#nf-mini").innerHTML = fotoNov ? '<img alt="Foto del clorinador" src="data:image/jpeg;base64,' + fotoNov.datos + '"><button type="button" class="btn chi" data-quitar-fnov>Quitar</button>' : "";
+  renderAcciones();
+}
+$("#nf-in").addEventListener("change", async ev => {
+  const inp = ev.target; if (!inp.files || !inp.files[0]) return;
+  $("#nf-mini").textContent = "Preparando la foto…"; $("#n-error").hidden = true;
+  try { fotoNov = await achicarFoto(inp.files[0]); mostrarFotoNov(); }
+  catch (e) { $("#nf-mini").textContent = e.message; }
+  inp.value = "";
+});
+$("#nf-mini").addEventListener("click", ev => { if (ev.target.closest("[data-quitar-fnov]")) { fotoNov = null; mostrarFotoNov(); } });
 
 function guardarNovedad(k) {
   const errEl = $("#n-error"); errEl.hidden = true;
@@ -2454,6 +2489,7 @@ function guardarNovedad(k) {
   const det = $("#n-txt").value.trim(), txtNov = tp[1] + "." + (det ? " " + det : "");
   if (k === "aviso" && !det) { $("#n-mas").open = true; return falla("Escribí qué pasó en «Detalle».", $("#n-txt")); }
   if (k === "b_caudal" && caudal == null) { $("#n-mas").open = true; return falla("Poné el caudal nuevo.", $("#n-caudal")); }
+  if (pideFoto(k) && !fotoNov) return falla("Falta " + FOTO_NOV[k] + ".", $("#nf-in"));
   if (t > Date.now() + 10 * 60000) return falla("La hora está en el futuro.", $("#n-hora"));
   if (!REAL) {
     propias.nombre = nombre;
@@ -2464,14 +2500,19 @@ function guardarNovedad(k) {
   const p = partes(t), extra = [];
   if (caudal != null) extra.push("Caudal " + fNum(caudal) + " l/s" + (rpm != null ? " a " + fNum(rpm) + " rpm" : "")); else if (rpm != null) extra.push(fNum(rpm) + " rpm");
   const msg = dos(p.dia) + "/" + dos(p.mes) + "/" + p.anio + "\n" + dos(p.hora) + ":" + dos(p.min) + "h\n\n" + tp[1] + "." + (extra.length ? "\n" + extra.join(". ") + "." : "") + (det ? "\n" + det : "");
-  nSel = null; $("#n-hora").value = ""; $("#n-caudal").value = ""; $("#n-rpm").value = ""; $("#n-txt").value = ""; $("#n-mas").open = false; renderAcciones();
+  const foto = pideFoto(k) ? fotoNov : null;
+  nSel = null; fotoNov = null; mostrarFotoNov(); $("#n-hora").value = ""; $("#n-caudal").value = ""; $("#n-rpm").value = ""; $("#n-txt").value = ""; $("#n-mas").open = false; renderAcciones();
   const alVisor = Math.abs(Date.now() - t) < 10 * 60000 ? "ahora" : "fin";
   if (!REAL) { mostrarListo("Novedad guardada · " + fHora(t), "", msg, alVisor); return; }
   con.ponerNombre(nombre);
   let id;
-  try { id = con.encolar({ tipo: "novedad", texto: txtNov, args: { p_por: nombre, p_n: { cliente_id: Conexion.uuid(), tipo: tp[0], t: new Date(t).toISOString(), caudal, rpm, vol: null, txt: det || null } } }); }
-  catch (e) { return falla(e.message + " Mandala por WhatsApp."); }
-  enviarYMostrar(id, "Novedad", t, "", msg, alVisor);
+  const pn = { cliente_id: Conexion.uuid(), tipo: tp[0], t: new Date(t).toISOString(), caudal, rpm, vol: null, txt: det || null };
+  try {
+    id = foto ? con.encolar({ tipo: "novedad_foto", texto: txtNov, args: { p_por: nombre, p_n: pn, p_f: { cliente_id: Conexion.uuid(), t: new Date(foto.t).toISOString(), datos: foto.datos, ancho: foto.ancho, alto: foto.alto, gps: gpsVigente() } } })
+      : con.encolar({ tipo: "novedad", texto: txtNov, args: { p_por: nombre, p_n: pn } });
+  }
+  catch (e) { return falla(e.message + " Mandala por WhatsApp" + (foto ? ", con la foto." : ".")); }
+  enviarYMostrar(id, "Novedad", t, "", msg, alVisor, foto ? { idsFotos: [], sinLugar: [], gps: true, compartir: [{ nombre: "Clorinador", datos: foto.datos }] } : undefined);
 }
 
 /* ---------- Pasar mensajes del grupo de WhatsApp ---------- */
@@ -2587,7 +2628,7 @@ function renderMiasReal() {
   cola.forEach(x => {
     if (x.tipo === "anular") return;
     const txt = x.tipo === "ronda" ? "Ronda " + fDiaHora(Date.parse(x.args.p_medido_en)) + " · " + x.args.p_items.map(m => "BR " + m.br + ": " + L.fmtM(m.d)).join(" · ")
-      : x.tipo === "foto" ? "Foto de la BR " + x.br + " · " + fDiaHora(Date.parse(x.args.p_f.t)) : "Novedad " + fDiaHora(Date.parse(x.args.p_n.t)) + " · " + (x.texto || "");
+      : x.tipo === "foto" ? "Foto de la BR " + x.br + " · " + fDiaHora(Date.parse(x.args.p_f.t)) : "Novedad " + fDiaHora(Date.parse(x.args.p_n.t)) + " · " + (x.texto || "") + (x.tipo === "novedad_foto" ? " (con foto)" : "");
     const estado = x.estado === "rechazado" ? '<em class="mal">Rechazada: ' + esc(x.error) + "</em>" : "<em>Sin enviar todavía</em>";
     it.push({ t: Date.parse(x.tipo === "ronda" ? x.args.p_medido_en : x.tipo === "foto" ? x.args.p_f.t : x.args.p_n.t), h: "<li><span>" + esc(txt) + "<br>" + estado + '</span><button type="button" class="btn chi" data-quitar="' + esc(x.idCola) + '">' + (x.estado === "rechazado" ? "Quitar" : "No enviar") + "</button></li>" });
   });

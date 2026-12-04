@@ -124,10 +124,10 @@
     /* ---------- Cola de envíos ---------- */
     const cola = () => leer("cola", []);
     const guardarCola = (c) => escribir("cola", c);
-    const FN = { ronda: "app_cargar_ronda", novedad: "app_cargar_novedad", anular: "app_anular", foto: "app_cargar_foto" };
+    const FN = { ronda: "app_cargar_ronda", novedad: "app_cargar_novedad", novedad_foto: "app_cargar_novedad_foto", anular: "app_anular", foto: "app_cargar_foto" };
     let nro = 0;
 
-    // item: { tipo: "ronda" | "novedad" | "anular" | "foto", args: {...sin p_clave...}, ...lo que la app quiera recordar }
+    // item: { tipo: "ronda" | "novedad" | "novedad_foto" | "anular" | "foto", args: {...sin p_clave...}, ...lo que la app quiera recordar }
     // Si no hay lugar en el celular para guardarlo, corta con un error marcado .lleno (no se pierde en silencio).
     function encolar(item) {
       const c = cola();
