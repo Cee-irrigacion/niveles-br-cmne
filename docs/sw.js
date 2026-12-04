@@ -7,7 +7,7 @@
      guarda su propia copia de los datos en el celular.
    armar.mjs reemplaza __VERSION__ por una huella de la página: cada publicación nueva
    instala una versión nueva del service worker y borra las copias viejas. */
-const VERSION = "43cf6b32d809";
+const VERSION = "0c322ae7fb91";
 const CACHE = "niveles-br-" + VERSION;
 const PAGINA = "./";   // "./" en el sitio publicado; "./app.html" en la prueba local
 const ARCHIVOS = [PAGINA, "./manifest.webmanifest", "./icono.svg", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];

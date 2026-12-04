@@ -415,19 +415,6 @@ dialog:modal{overscroll-behavior:contain}
       <div class="tabla" id="planilla" tabindex="0" role="region" aria-label="Planilla de mediciones"></div>
     </section>
 
-    <footer class="card">
-      <h2>Cómo leer esta página</h2>
-      <ul>
-        <li>El número de cada boca es la distancia de la tapa al agua, medida con cinta por personal de AySAM. Cuanto más chico, más alta está el agua.</li>
-        <li>Niveles críticos: AySAM, nota EI-8095-2026. Planes A y B: Resolución 1328/26 del DGI.</li>
-        <li>Sin un evento abierto la situación es «Funcionamiento normal» y las bocas muestran en gris lo último que se midió. Cargar una medición abre un evento; DIRCAS lo cierra cuando termina la contingencia.</li>
-        <li><strong>Supuestos a validar:</strong> se marca «Atención» cuando faltan 30 cm o menos para el crítico y, con un evento abierto, «sin medición reciente» cuando la última medición tiene más de 2 horas. Con un plan en marcha, se indica cortar el bombeo 1 hora después de que todas sus bocas vuelven a estar por encima del crítico.</li>
-        <li>«Llegaría al crítico en…» es una proyección con las dos últimas mediciones. No es una medición ni un pronóstico.</li>
-        <li>La lluvia pronosticada es de Open-Meteo, un modelo con celdas de unos 10 km, y se actualiza cada hora. Avisa antes de una tormenta, pero no ve bien las tormentas puntuales: no reemplaza las rondas. Incluye Luján: su red llega a la colectora por la cabecera y lo que llueve ahí carga las bocas varias horas después.</li>
-        <li id="pie-modo">Esta es una maqueta: los datos son los del 30/11 y 01/12/2026. Lo que cargues en «Cargar» queda sólo en este dispositivo.</li>
-      </ul>
-      <div class="fila-btn" id="pie-salir" hidden style="margin-top:10px"><button type="button" class="btn chi" id="salir">Salir (cambiar de clave o de persona)</button></div>
-    </footer>
   </div>
 
   <!-- ======================= CARGAR ======================= -->
@@ -2529,7 +2516,6 @@ function pedirSalir(b, txt0) {
   }
   con.salir(); location.reload();
 }
-$("#salir").addEventListener("click", ev => pedirSalir(ev.currentTarget, "Salir (cambiar de clave o de persona)"));
 $("#cambiar-clave").addEventListener("click", ev => pedirSalir(ev.currentTarget, "Cambiar clave"));
 
 if (!REAL) {
@@ -2537,9 +2523,7 @@ if (!REAL) {
   setInterval(() => { if (est.vista === "ver" && est.momento === "ahora") renderVer(); }, 60000);
 } else {
   $("#aviso-cargar").hidden = true;
-  $("#pie-modo").textContent = "Datos de la base del DGI. La página se actualiza sola cada minuto. Lo que se carga sin señal queda guardado en el celular y se envía cuando vuelve la conexión.";
   $("#mias-baj").textContent = TXT_MIAS;
-  $("#pie-salir").hidden = false;
   // Guarda la página en el celular para que abra sin señal (sólo en un sitio seguro: https o la PC local).
   if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127.0.0.1)$/.test(location.hostname))) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* sin service worker la app anda igual, pero no abre sin señal */ });
