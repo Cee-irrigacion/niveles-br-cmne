@@ -172,6 +172,13 @@ svg text{font-family:var(--ff)}
 .s-linea{stroke:var(--line)} .s-pared{stroke:var(--txt-2)} .s-fondo{fill:var(--line-2)}
 .s-crit{stroke:var(--st-critico)} .s-inst{stroke:var(--inst)} .f-inst{fill:var(--inst)} .f-card{fill:var(--card)} .st-card{stroke:var(--card)}
 .f-est{fill:var(--c)} .st-est{stroke:var(--c)}
+.s-aten{stroke:var(--st-atencion)} .s-aten-t{fill:var(--st-atencion-t)}
+.mk.pasado circle.f-est{fill-opacity:.6}
+.pozo.pasado{background:color-mix(in srgb,var(--c) 5%,var(--card));border-style:dashed}
+.ley-pozos{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 10px;font-size:.75rem;color:var(--txt-3)}
+.lp{display:inline-flex;align-items:center;gap:6px;color:var(--txt-2)}
+.lp::before{content:"";width:18px;border-top:2px dashed var(--st-critico)}
+.lp-a::before{border-top-color:var(--st-atencion)}
 
 /* Ficha */
 .ficha-cab{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
@@ -349,17 +356,16 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card">
       <h2>Cómo está cada boca</h2>
-      <p class="baj">Cada columna es una boca vista de costado, desde la tapa hacia abajo (primeros 2,5 m). El número grande es lo que le falta al agua para llegar al nivel crítico, la raya punteada roja: cuando la alcanza, corresponde pedir el plan. Tocá una boca para ver su detalle.</p>
-      <p class="baj" id="pozos-nota"></p>
+      <p class="ley-pozos"><span class="lp lp-a">Alerta</span><span class="lp lp-c">Crítico: pedir el plan</span><span>cm que faltan · m de la tapa al agua</span></p>
       <div class="pozos" id="pozos"></div>
-      <p class="sentido">De izquierda a derecha, como corre el agua: de BR 8 hacia la planta El Paramillo.</p>
+      <p class="sentido">BR 8 → El Paramillo</p>
     </section>
 
     <section class="card" id="ficha"></section>
 
     <section class="card" id="c-pron" hidden>
       <h2>Lluvia pronosticada</h2>
-      <p class="baj">Arriba, el pronóstico oficial de Contingencias Climáticas; abajo, un modelo para las próximas 48 horas sobre el Gran Mendoza y Luján, que también desagua a la colectora.</p>
+      <p class="baj">Contingencias Climáticas y modelo de 48 h (Gran Mendoza y Luján).</p>
       <div id="pron-of"></div>
       <p class="proy" id="pron-txt"></p>
       <div id="pron-graf"></div>
@@ -368,7 +374,7 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="c-modelo" hidden>
       <h2>Qué puede pasar en las bocas</h2>
-      <p class="baj">Con la lluvia pronosticada, chance de que cada boca llegue al crítico en las próximas 48 horas. Sale de un modelo hidráulico de toda la cuenca y de unas 140 lluvias posibles de cuatro modelos del tiempo.</p>
+      <p class="baj">Chance de llegar al crítico en 48 h, según el modelo hidráulico y ~140 lluvias posibles.</p>
       <p class="aviso-modelo" id="mod-aviso"></p>
       <div class="tabla" tabindex="0" role="region" aria-label="Probabilidad por boca" id="mod-tabla"></div>
       <p class="baj" id="mod-graf-tit"></p>
@@ -378,7 +384,6 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card">
       <h2>Dónde está cada boca</h2>
-      <p class="baj">Ubicación real sobre la colectora. El número dentro de cada círculo es la boca y el color, su estado.</p>
       <div class="chips" id="presets">
         <button class="chip" data-p="todas">Las cuatro bocas</button>
         <button class="chip" data-p="oeste">BR 8 · 9 · 11</button>
@@ -390,7 +395,7 @@ dialog:modal{overscroll-behavior:contain}
         <div class="zoom"><button type="button" id="z-mas" aria-label="Acercar">+</button><button type="button" id="z-menos" aria-label="Alejar">−</button></div>
       </div>
       <div class="ley" id="leyenda"></div>
-      <p class="fuente">Bocas: capa de AySAM (17/09/2026), ubicadas en Cloaca Máxima Digital. Calles: © OpenStreetMap. En el celular, deslizá hacia los costados para mover el mapa.</p>
+      <p class="fuente">Bocas: AySAM. Calles: © OpenStreetMap.</p>
     </section>
 
     <section class="card" id="c-lluvia" hidden>
@@ -398,18 +403,17 @@ dialog:modal{overscroll-behavior:contain}
       <p class="baj" id="lluvia-baj"></p>
       <p class="proy" id="lluvia-clave" hidden></p>
       <div class="tabla" id="lluvia-tabla" tabindex="0" role="region" aria-label="Tabla de lluvia por estación"></div>
-      <p class="fuente">Fuente: AEMSA y Dirección de Contingencias Climáticas de Mendoza. Ninguna estación está sobre la colectora: es una referencia de la tormenta, no la lluvia exacta en cada boca. La lluvia se calcula con lo que sube el acumulado diario de cada estación.</p>
+      <p class="fuente">AEMSA y Contingencias Climáticas. Estaciones cercanas, no sobre la colectora.</p>
     </section>
 
     <section class="card">
       <h2>Novedades del evento</h2>
-      <p class="baj">Avisos y maniobras, de la más nueva a la más vieja.</p>
       <ul class="nov" id="novedades" role="list"></ul>
     </section>
 
     <section class="card">
       <div class="ficha-cab">
-        <div><h2>Planilla de mediciones</h2><p>Mismas columnas que la planilla de DIRCAS. Niveles en metros, medidos desde la tapa.</p></div>
+        <div><h2>Planilla de mediciones</h2><p>Metros desde la tapa.</p></div>
         <span class="copia">
           <span class="copia"><button type="button" class="btn chi" id="copiar-planilla">Copiar tabla</button><span class="copia-st" role="status"></span></span>
           <span class="copia"><button type="button" class="btn chi" id="bajar-planilla">Descargar para Excel</button><span class="copia-st" role="status"></span></span>
@@ -426,7 +430,7 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="c-ronda">
       <h2>Ronda de medición</h2>
-      <p class="baj">Distancia de la tapa al agua, en metros. Podés dejar bocas sin cargar.</p>
+      <p class="baj">Metros de la tapa al agua.</p>
       <form id="f-ronda" novalidate>
         <div class="dos">
           <label class="campo-l" for="r-nombre">Tu nombre (obligatorio)<input id="r-nombre" type="text" autocomplete="name" required enterkeyhint="next" placeholder="Nombre y apellido"></label>
@@ -443,7 +447,7 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="c-nov">
       <h2>Novedad</h2>
-      <p class="baj">Tocá lo que pasó y tocá de nuevo para confirmar. Se guarda con la hora de ahora.</p>
+      <p class="baj">Tocá y confirmá con otro toque.</p>
       <div class="acc" id="n-acc"></div>
       <div class="fila-btn" id="n-otras" style="margin-top:8px"></div>
       <div class="n-foto" id="n-foto" hidden>
@@ -464,7 +468,7 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="c-pegar">
       <h2>Pasar mensajes del grupo de WhatsApp</h2>
-      <p class="baj">Si las mediciones llegaron por el grupo y nadie las cargó en la app, copiá uno o varios mensajes y pegalos acá. La app reconoce la fecha, la hora y cada BR; revisá la lista antes de cargar.</p>
+      <p class="baj">Pegá los mensajes del grupo y revisá la lista antes de cargar.</p>
       <label class="campo-l" for="p-txt">Mensajes<textarea id="p-txt" rows="5" spellcheck="false" placeholder="Fecha 15/01/2027&#10;20:20h&#10;* BR08 Nivel líquido 1,45m.&#10;…"></textarea></label>
       <div class="fila-btn" style="margin-top:8px"><button type="button" class="btn" id="p-leer">Leer los mensajes</button></div>
       <div id="p-res"></div>
@@ -472,7 +476,7 @@ dialog:modal{overscroll-behavior:contain}
 
     <section class="card" id="c-mias">
       <h2>Lo que cargaste en este celular</h2>
-      <p class="baj" id="mias-baj">Nada se borra: una carga equivocada se anula y queda tachada.</p>
+      <p class="baj" id="mias-baj">Nada se borra: lo anulado queda tachado.</p>
       <ul class="lista" id="mias" role="list"></ul>
       <div class="fila-btn" style="margin-top:10px"><button type="button" class="btn pel" id="borrar-pruebas">Borrar todas mis pruebas</button></div>
     </section>
@@ -626,9 +630,9 @@ function margenPartes(r, pasado) {
   if (!r.ultima) return { big: "–", sub: "sin mediciones" };
   if (r.estado === "desborde") return { big: "Tapa", sub: pasado ? "había agua en la tapa" : "agua en la tapa", chico: true };
   const m = r.margenCm;
-  if (m > 0) return { big: String(m), u: "cm", sub: pasado ? (m === 1 ? "faltaba" : "faltaban") + " para el crítico" : "para el crítico" };
+  if (m > 0) return { big: String(m), u: "cm", sub: pasado ? (m === 1 ? "faltaba" : "faltaban") : (m === 1 ? "falta" : "faltan") };
   if (m === 0) return { big: "0", u: "cm", sub: pasado ? "estaba en el crítico" : "en el crítico" };
-  return { big: "−" + (-m), u: "cm", sub: pasado ? "había pasado el crítico" : "pasó el crítico" };
+  return { big: "−" + (-m), u: "cm", sub: pasado ? "pasó el crítico" : "sobre el crítico" };
 }
 function tendTxt(r) {
   if (!r.tend) return "";
@@ -754,8 +758,8 @@ function renderTitular(R, t) {
     }
     fija();
     return '<div class="plc e-' + es + '"><div class="plc-cab"><b>Plan ' + k + '</b><span class="pill pl-est e-' + es + '">' + ico + esc(pil) + "</span></div>" +
-      '<span class="que">' + (k === "A" ? "Derivación al predio Oltra por el Ramo 12" : "Motobomba al Canal Pescara") + "</span>" +
-      '<span class="disp">Lo dispara' + (bocas.length > 1 ? "n " : " ") + esc(lista(bocas.map(nom))) + "</span>" +
+      '<span class="que">' + (k === "A" ? "Ramo 12 → predio Oltra" : "Motobomba → Canal Pescara") + "</span>" +
+      (enEvento ? '<span class="disp">Lo dispara' + (bocas.length > 1 ? "n " : " ") + esc(lista(bocas.map(nom))) + "</span>" : "") +
       (det ? '<span class="det">' + esc(det) + "</span>" : "") + "</div>";
   };
   const planes = tarjeta("A") + tarjeta("B");
@@ -826,7 +830,7 @@ const IMG_COL = { normal: ["#1F9D6B", "#12704B", "#E8F5EF"], atencion: ["#E0A82E
   desborde: ["#7B1E3A", "#7B1E3A", "#F5E6EC"], sindato: ["#98A5B3", "#55697A", "#EEF2F6"] };
 const IMG_ESTILO = "<style>svg{--txt:#0F1F2C;--txt-2:#55697A;--txt-3:#5B6B7B}" +
   Object.entries(IMG_COL).map(([k, c]) => ".e-" + k + "{--c:" + c[0] + "}").join("") +
-  ".s-fondo{fill:#EEF2F6}.s-pared{stroke:#55697A}.s-crit{stroke:#CE3B3B}.s-txt2{fill:#55697A}.s-txt3{fill:#5B6B7B}.f-est{fill:var(--c)}.st-est{stroke:var(--c)}" +
+  ".s-fondo{fill:#EEF2F6}.s-pared{stroke:#55697A}.s-crit{stroke:#CE3B3B}.s-aten{stroke:#E0A82E}.s-aten-t{fill:#7A5200}.s-txt2{fill:#55697A}.s-txt3{fill:#5B6B7B}.f-est{fill:var(--c)}.st-est{stroke:var(--c)}" +
   "text{font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif}</style>";
 const IMG = { sit: null, ronda: null }, IMG_LISTA = { sit: null, ronda: null };
 let SIT = null;
@@ -850,11 +854,11 @@ function imgBocas(bs, y0) {
   let g = "";
   bs.forEach((x, i) => {
     const r = x.r, c = IMG_COL[x.e], cx = IMG_M + i * (w + gap), mid = cx + w / 2, mp = margenPartes(r, x.gris);
-    g += '<rect x="' + cx + '" y="' + y0 + '" width="' + w + '" height="' + h + '" rx="20" fill="' + (x.gris ? "#F4F7FA" : c[2]) + '" stroke="' + (x.gris ? "#DCE4EC" : c[0]) + '" stroke-width="' + (x.e === "normal" || x.gris ? 2 : 4) + '"/>';
+    g += '<rect x="' + cx + '" y="' + y0 + '" width="' + w + '" height="' + h + '" rx="20" fill="' + c[2] + '" stroke="' + c[0] + '" stroke-width="' + (x.e === "normal" || x.gris ? 2 : 4) + '"' + (x.gris ? ' stroke-dasharray="10 7"' : "") + "/>";
     g += imgTxt(mid, y0 + 50, "BR " + r.boca.br, 36, "#0F1F2C", ' text-anchor="middle" font-weight="700"');
     g += imgTxt(mid, y0 + 82, "Plan " + r.boca.plan, 22, "#5B6B7B", ' text-anchor="middle"');
-    g += pozoSVG(r, x.e).replace("<svg ", '<svg x="' + (mid - 86) + '" y="' + (y0 + 96) + '" width="172" height="332" ');
-    g += imgTxt(mid, y0 + 500, mp.big + (mp.u ? " " + mp.u : ""), mp.chico ? 48 : 66, x.gris ? "#55697A" : c[1], ' text-anchor="middle" font-weight="750"');
+    g += pozoSVG(r, x.e, x.gris).replace("<svg ", '<svg x="' + (mid - 86) + '" y="' + (y0 + 96) + '" width="172" height="308" ');
+    g += imgTxt(mid, y0 + 500, mp.big + (mp.u ? " " + mp.u : ""), mp.chico ? 48 : 66, c[1], ' text-anchor="middle" font-weight="750"');
     g += imgTxt(mid, y0 + 534, mp.sub, 22, "#55697A", ' text-anchor="middle"');
     g += imgTxt(mid, y0 + 572, r.ultima ? L.fmtM(r.ultima.d) + " m de la tapa" : "", 24, "#0F1F2C", ' text-anchor="middle" font-weight="600"');
   });
@@ -866,7 +870,7 @@ function imgSvg(cuerpo, alto) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="' + IMG_W + '" height="' + alto + '" viewBox="0 0 ' + IMG_W + " " + alto + '">' + IMG_ESTILO +
     '<rect width="' + IMG_W + '" height="' + alto + '" fill="#FFFFFF"/>' + cuerpo + "</svg>";
 }
-const IMG_PIE_BOCAS = "Número grande: lo que le falta al agua para llegar al nivel crítico (raya roja). Medidas de la tapa al agua.";
+const IMG_PIE_BOCAS = "Número grande: lo que falta para el crítico (raya roja). Raya amarilla: alerta. Medidas de la tapa al agua.";
 
 // Ronda recién cargada: sus bocas y una línea con lo más grave.
 function imagenRonda(x) {
@@ -905,7 +909,7 @@ function imagenSituacion(S0) {
     g += imgTxt(x + wp - 26, y + 62, p.pil.toUpperCase(), 26, cp[1], ' text-anchor="end" font-weight="750"');
   });
   y += 96 + 30;
-  const bs = S0.R.map(r => { const e = estVisible(r); return { r, e, gris: e === "sindato" && !!r.ultima }; });
+  const bs = S0.R.map(r => ({ r, e: estColor(r), gris: estVisible(r) === "sindato" && !!r.ultima }));
   const b = imgBocas(bs, y); g += b.g; y += b.h + 36;
   const nota = bs.some(x => x.gris) ? (S0.R[0].calma ? "Sin evento abierto: en gris, lo último que se midió en cada boca. " : "En gris, las bocas sin medición reciente. ") : "";
   return { svg: imgSvg(g + imgPie(y, nota + IMG_PIE_BOCAS), y + 120), alto: y + 120, nombre: "Situacion_CMNE_" + fFecha(t).split("/").reverse().join("") + "_" + fHora(t).replace(":", "") + ".png" };
@@ -952,16 +956,17 @@ async function compartirImagen(b) {
 }
 
 /* ============================ ESQUEMA ============================ */
-function pozoSVG(r, e) {
+// pasado: medición vieja o sin evento abierto (se pinta con el color de su estado, más tenue).
+function pozoSVG(r, e, pasado) {
   const V = L.CONFIG.VISTA_ESQUEMA_M, y0 = 16, y1 = 146, k = (y1 - y0) / V, xa = 24, xb = 62;
   const Y = d => y0 + Math.min(Math.max(d, 0), V) * k;
-  let s = '<svg class="corte-svg e-' + e + '" viewBox="0 0 86 166" aria-hidden="true">';
+  let s = '<svg class="corte-svg e-' + e + '" viewBox="0 0 86 154" aria-hidden="true">';
   s += '<rect class="s-fondo" x="' + xa + '" y="' + y0 + '" width="' + (xb - xa) + '" height="' + (y1 - y0) + '"/>';
   if (r.ultima) {
     const d = r.ultima.d;
     if (d <= V) {
       const yw = Y(d);
-      s += '<rect class="f-est" opacity="' + (e === "sindato" ? .45 : .85) + '" x="' + xa + '" y="' + yw.toFixed(1) + '" width="' + (xb - xa) + '" height="' + (y1 - yw).toFixed(1) + '"/>';
+      s += '<rect class="f-est" opacity="' + (pasado || e === "sindato" ? .5 : .85) + '" x="' + xa + '" y="' + yw.toFixed(1) + '" width="' + (xb - xa) + '" height="' + (y1 - yw).toFixed(1) + '"/>';
       s += '<line class="st-est" stroke-width="2.5" x1="' + xa + '" x2="' + xb + '" y1="' + yw.toFixed(1) + '" y2="' + yw.toFixed(1) + '"/>';
     } else s += '<text class="s-txt3" x="43" y="138" text-anchor="middle" font-size="8.5">más abajo</text>';
   } else s += '<text class="s-txt3" x="43" y="86" text-anchor="middle" font-size="20" font-weight="650">?</text>';
@@ -969,28 +974,32 @@ function pozoSVG(r, e) {
   s += '<line class="s-pared" stroke-width="1.6" x1="' + xa + '" x2="' + xa + '" y1="' + y0 + '" y2="' + y1 + '"/><line class="s-pared" stroke-width="1.6" x1="' + xb + '" x2="' + xb + '" y1="' + y0 + '" y2="' + y1 + '"/>';
   s += '<path class="s-pared" fill="none" stroke-width="1.2" d="M' + xa + " " + y1 + "l6 4 6-4 6 4 6-4 6 4 8-4" + '"/>';
   s += '<line class="s-pared" stroke-width="2" x1="6" x2="80" y1="' + y0 + '" y2="' + y0 + '"/><rect class="s-fondo st-pared" x="' + (xa - 3) + '" y="' + (y0 - 5) + '" width="' + (xb - xa + 6) + '" height="5" rx="1.5" style="fill:var(--txt-2)"/>';
+  // Alerta (amarillo): ATENCION_M antes del crítico, es decir más abajo en la boca.
+  const ya = Y(r.boca.crit + L.CONFIG.ATENCION_M);
+  s += '<line class="s-aten" stroke-width="1.8" stroke-dasharray="4 3" x1="' + (xa - 6) + '" x2="' + (xb + 6) + '" y1="' + ya.toFixed(1) + '" y2="' + ya.toFixed(1) + '"/>';
+  s += '<text class="s-aten-t" x="' + (xa - 7) + '" y="' + (ya + 3).toFixed(1) + '" text-anchor="end" font-size="8.5">' + L.fmtM(r.boca.crit + L.CONFIG.ATENCION_M) + "</text>";
   const yc = Y(r.boca.crit);
   s += '<line class="s-crit" stroke-width="1.8" stroke-dasharray="4 3" x1="' + (xa - 6) + '" x2="' + (xb + 6) + '" y1="' + yc.toFixed(1) + '" y2="' + yc.toFixed(1) + '"/>';
   s += '<text class="s-txt2" x="' + (xa - 7) + '" y="' + (yc + 3).toFixed(1) + '" text-anchor="end" font-size="8.5">' + L.fmtM(r.boca.crit) + "</text>";
-  s += '<text class="s-txt3" x="43" y="162" text-anchor="middle" font-size="8.5">fondo ' + L.fmtM(r.boca.prof) + " m</text></svg>";
+  s += "</svg>";
   return s;
 }
+// Color de la boca en el esquema: el de su estado aunque la medición sea vieja (pedido de César, 04/12/2026);
+// lo viejo se marca con el reloj y en pasado («faltaban»), no con gris.
+const estColor = r => r.ultima ? r.estado : "sindato";
 function renderEsquema(R, t) {
   $("#pozos").innerHTML = R.map(r => {
-    const e = estVisible(r), b = r.boca, gris = e === "sindato" && !!r.ultima, mp = margenPartes(r, gris);
+    const e = estVisible(r), ec = estColor(r), b = r.boca, gris = e === "sindato" && !!r.ultima, mp = margenPartes(r, gris);
     let ten = "";
     if (gris) ten = '<span class="ten">' + ICO_RELOJ + esc(fEdad(r.edadMin)) + "</span>";
     else if (r.tend) ten = '<span class="ten">' + ICO[r.tend] + (r.tend === "estable" ? "estable" : r.tend + " " + esc(tendTxt(r))) + "</span>";
-    return '<button type="button" class="pozo e-' + e + '" data-br="' + b.br + '" aria-pressed="' + (est.sel === b.br) + '" aria-label="BR ' + b.br + ": " + esc(rotVisible(r)) + ", " +
-      (r.ultima ? L.fmtM(r.ultima.d) + " metros de la tapa al agua, " + esc(mp.big + " " + (mp.u || "") + " " + mp.sub) : "sin mediciones") + '">' +
-      '<span class="nom">BR ' + b.br + '</span><span class="plan">Plan ' + b.plan + "</span>" + pozoSVG(r, e) +
+    return '<button type="button" class="pozo e-' + ec + (gris ? " pasado" : "") + '" data-br="' + b.br + '" aria-pressed="' + (est.sel === b.br) + '" aria-label="BR ' + b.br + ": " + esc(rotVisible(r)) + ", " +
+      (r.ultima ? L.ROTULO[r.estado] + ", " + L.fmtM(r.ultima.d) + " metros de la tapa al agua, " + esc(mp.big + " " + (mp.u || "") + " " + mp.sub) : "sin mediciones") + '">' +
+      '<span class="nom">BR ' + b.br + '</span><span class="plan">Plan ' + b.plan + "</span>" + pozoSVG(r, ec, gris) +
       '<span class="cm num' + (mp.chico ? " chico" : "") + '">' + esc(mp.big) + (mp.u ? "<small> " + mp.u + "</small>" : "") + '</span><span class="sub">' + esc(mp.sub) + "</span>" +
       (gris ? "" : pillVisible(r)) + ten +
-      '<span class="val num">' + (r.ultima ? L.fmtM(r.ultima.d) + " m de la tapa" : "") + "</span></button>";
+      '<span class="val num">' + (r.ultima ? L.fmtM(r.ultima.d) + " m" : "") + "</span></button>";
   }).join("");
-  const gris = R.filter(r => r.ultima && estVisible(r) === "sindato");
-  $("#pozos-nota").textContent = !gris.length ? "" : R[0].calma ? "No hay un evento abierto: en gris, lo último que se midió en cada boca."
-    : "En gris, las bocas sin medición reciente: es lo último que se midió.";
 }
 
 /* ============================ FICHA ============================ */
@@ -1054,7 +1063,7 @@ function renderFicha(R, t) {
     return "<tr><td>" + fDia(m.t) + " " + fHora(m.t) + '</td><td class="n">' + L.fmtM(m.d) + '</td><td class="n">' + L.fmtM(mc / 100) + "</td><td>" + pill(L.estado(m.d, b.crit, m.des)) + "</td><td>" + esc(m.por) + (m.obs ? " · " + esc(m.obs) : "") + extrasMed(m, fc) + "</td></tr>";
   }).join("");
   $("#ficha").innerHTML =
-    '<div class="ficha-cab"><div><h2>BR ' + b.br + " · " + esc(b.ubic || "") + "</h2><p>Boca " + b.mslink + " de AySAM · progresiva " + fNum(b.prog) + " m · dispara el Plan " + b.plan + "</p></div>" + pillVisible(r) + "</div>" +
+    '<div class="ficha-cab"><div><h2>BR ' + b.br + " · " + esc(b.ubic || "") + "</h2><p>Boca " + b.mslink + " · progresiva " + fNum(b.prog) + " m · Plan " + b.plan + "</p></div>" + pillVisible(r) + "</div>" +
     '<dl class="datos"><div><dt>De la tapa al agua</dt><dd class="num">' + (r.ultima ? L.fmtM(r.ultima.d) + " m" : "–") + (r.ultima ? " <small>" + fHora(r.ultima.t) + "</small>" : "") + "</dd></div>" +
     '<div><dt>Nivel crítico</dt><dd class="num">' + L.fmtM(b.crit) + " m</dd></div>" +
     '<div><dt>Margen</dt><dd class="num">' + (r.ultima ? (r.margenCm > 0 ? r.margenCm + " cm" : r.margenCm === 0 ? "0 cm" : "−" + (-r.margenCm) + " cm") : "–") + "</dd></div>" +
@@ -1212,10 +1221,10 @@ function renderMapa(R) {
   g += post;
   // Marcadores monitoreados
   orden.forEach(r => {
-    const e = estVisible(r), q = r._q, c = r._c, b = r.boca;
-    let m = '<g class="mk e-' + e + '" data-br="' + b.br + '">';
+    const e = estColor(r), viva = estVisible(r) !== "sindato", q = r._q, c = r._c, b = r.boca;
+    let m = '<g class="mk e-' + e + (viva ? "" : " pasado") + '" data-br="' + b.br + '">';
     if (c[0] !== q[0] || c[1] !== q[1]) m += '<line class="s-pared" stroke-width="1.4" x1="' + q[0].toFixed(1) + '" y1="' + q[1].toFixed(1) + '" x2="' + c[0].toFixed(1) + '" y2="' + c[1].toFixed(1) + '"/><circle class="f-est st-card" stroke-width="1.2" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="3"/>';
-    if (e === "critico" || e === "desborde") m += '<circle class="f-est" opacity=".28" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="15"/>';
+    if (viva && (e === "critico" || e === "desborde")) m += '<circle class="f-est" opacity=".28" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="15"/>';
     if (est.sel === b.br) m += '<circle fill="none" class="s-pared" style="stroke:var(--txt)" stroke-width="2" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="13.5"/>';
     m += '<circle class="f-est st-card" stroke-width="2" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="10.5"/>';
     m += '<text x="' + c[0].toFixed(1) + '" y="' + (c[1] + 3.8).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700">' + b.br + "</text></g>";
@@ -1982,7 +1991,7 @@ $("#b-ver").addEventListener("click", () => irA("ver"));
 $("#b-cargar").addEventListener("click", () => irA("cargar"));
 
 /* ============================ APP REAL: ENTRADA, DATOS Y CONEXIÓN ============================ */
-const TXT_MIAS = "Las últimas 24 horas. Nada se borra: una carga equivocada se anula y queda tachada. Lo tuyo lo podés anular hasta 2 horas después de cargarlo.";
+const TXT_MIAS = "Las últimas 24 horas. Nada se borra: lo anulado queda tachado. Lo tuyo lo podés anular hasta 2 horas después de cargarlo.";
 let iniciado = false, enLinea = true, errorBase = null, refrescando = null;
 function mostrarPantalla(cual) {
   $("#entrada").hidden = cual !== "entrada";
