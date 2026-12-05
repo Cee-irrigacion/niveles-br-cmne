@@ -82,7 +82,15 @@ async function principal() {
     hourly: "precipitation,precipitation_probability", timeformat: "unixtime", timezone: "GMT",
     forecast_days: "3", models: "best_match",
   });
-  const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { headers: { "User-Agent": "niveles-br-cmne" }, signal: AbortSignal.timeout(30000) });
+  // GitHub comparte direcciones entre muchos usuarios y Open-Meteo a veces corta por límite diario (429, visto el
+  // 04/12/2026): se reintenta una vez y, si sigue, se avisa sin error. La app ya marca el pronóstico viejo.
+  let r;
+  for (let intento = 0; intento < 2; intento++) {
+    if (intento) await new Promise((ok) => setTimeout(ok, 90000));
+    r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { headers: { "User-Agent": "niveles-br-cmne" }, signal: AbortSignal.timeout(30000) });
+    if (r.status !== 429) break;
+  }
+  if (r.status === 429) { console.log("::warning::Open-Meteo no atiende por límite de consultas (429). Queda el pronóstico anterior."); return; }
   if (!r.ok) throw new Error("Open-Meteo respondió " + r.status + ": " + (await r.text()).slice(0, 200));
   let j = await r.json();
   if (!Array.isArray(j)) j = [j];

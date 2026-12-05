@@ -4,10 +4,10 @@
 # y guarda las cinco estaciones más cercanas a la colectora (herramientas/contingencias.mjs,
 # base/07_contingencias.sql). Son las mismas estaciones que se leen de AEMSA.
 #
-# GitHub larga las tareas programadas con mucho atraso (el 04/12/2026, cada 50 a 60 minutos aunque
-# se pidan cada 10). Por eso cada corrida lee 55 minutos seguidos y guarda cada 10, y se pide una
-# cada 15 minutos: con «concurrency» siempre hay una corriendo y otra esperando, sin huecos.
-# Las que esperan y quedan reemplazadas por una más nueva figuran como «cancelled»: es normal.
+# GitHub larga las tareas programadas con mucho atraso (el 04/12/2026, cada ~60 minutos aunque se
+# pidan cada 10 o 15). Por eso cada corrida lee 60 minutos seguidos y guarda cada 10. Entre una y otra
+# quedan unos minutos sin leer (las estaciones registran cada ~10 min: se puede perder alguno).
+# Si alguna espera y queda reemplazada por una más nueva, figura como «cancelled»: es normal.
 #
 # Usa la misma clave de sensor que el recolector de AEMSA (secret CLAVE_SENSOR_LLUVIA).
 # Mientras falte base/07_contingencias.sql en Supabase, avisa y termina sin error.
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   estaciones:
     runs-on: ubuntu-latest
-    timeout-minutes: 62
+    timeout-minutes: 67
     steps:
       - uses: actions/checkout@v5
         with:
@@ -44,5 +44,5 @@ jobs:
       - name: Leer las estaciones de la DCC y guardar en la base
         env:
           CLAVE: ${{ secrets.CLAVE_SENSOR_LLUVIA }}
-          VUELTAS: 55
+          VUELTAS: 60
         run: node herramientas/contingencias.mjs estaciones
