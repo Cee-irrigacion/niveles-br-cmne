@@ -2739,8 +2739,20 @@ function irA(v) {
   if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); renderAcciones(); }
   window.scrollTo(0, 0);
 }
-$("#b-ver").addEventListener("click", () => irA("ver"));
+$("#b-ver").addEventListener("click", () => { irA("ver"); recargarSiSePuede(); });
 $("#b-cargar").addEventListener("click", () => irA("cargar"));
+// Versión nueva publicada (ver el registro del service worker): recargar, salvo que haya algo escrito sin guardar.
+let recargaPendiente = false;
+function hayCargaSinGuardar() {
+  if (est.vista !== "cargar") return false;
+  return [...document.querySelectorAll('#c-ronda input[id^="in-"], #c-ronda input[id^="obs-"], #n-txt, #n-caudal, #n-rpm, #p-txt')]
+    .some(el => el.value && el.value.trim()) || [...document.querySelectorAll('#c-ronda input[id^="des-"]')].some(el => el.checked) || !!nSel || !!fotoNov;
+}
+function recargarSiSePuede() {
+  if (recargaPendiente !== true || hayCargaSinGuardar()) return;
+  recargaPendiente = "ya"; location.reload();
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recargarSiSePuede(); });
 
 /* ============================ APP REAL: ENTRADA, DATOS Y CONEXIÓN ============================ */
 const TXT_MIAS = "Las últimas 24 horas. Nada se borra: lo anulado queda tachado. Lo tuyo lo podés anular hasta 2 horas después de cargarlo.";
@@ -2843,7 +2855,19 @@ if (!REAL) {
   $("#mias-baj").textContent = TXT_MIAS;
   // Guarda la página en el celular para que abra sin señal (sólo en un sitio seguro: https o la PC local).
   if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127.0.0.1)$/.test(location.hostname))) {
-    navigator.serviceWorker.register("sw.js").catch(() => { /* sin service worker la app anda igual, pero no abre sin señal */ });
+    // Versión nueva sin cerrar la app (05/12/2026): en iPhone, la app instalada como ícono queda abierta en memoria y
+    // no vuelve a pedir la página. Al volver a la app (y cada 30 min) se busca otro service worker; cuando el nuevo
+    // toma el control, se recarga. Si hay una ronda o novedad a medio escribir, se espera a que se guarde o se vaya a «Ver».
+    const habia = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+      const buscar = () => { reg.update().catch(() => {}); };
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") buscar(); });
+      setInterval(buscar, 30 * 60000);
+    }).catch(() => { /* sin service worker la app anda igual, pero no abre sin señal */ });
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!habia || recargaPendiente === "ya") return;   // la primera instalación no recarga
+      recargaPendiente = true; recargarSiSePuede();
+    });
   }
   if (con.sesion()) entrarConSesion(); else pedirClave();
   setInterval(() => { if (document.visibilityState === "visible") refrescar(); }, 60000);

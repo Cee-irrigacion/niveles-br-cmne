@@ -37,7 +37,9 @@ async function primeroLaRed(req) {
   const cache = await caches.open(CACHE);
   // Se guarda por dirección, sin lo que va después de «?» o «#».
   const u = new URL(req.url), llave = u.origin + u.pathname;
-  const deLaRed = fetch(req).then((r) => {
+  // «no-cache»: que el navegador pregunte siempre al sitio si hay algo nuevo (GitHub Pages deja copias por 10 min).
+  // Se pide por la dirección y no con el pedido original: un pedido de navegación no acepta opciones nuevas.
+  const deLaRed = fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then((r) => {
     if (r && r.ok) cache.put(llave, r.clone());
     return r;
   });

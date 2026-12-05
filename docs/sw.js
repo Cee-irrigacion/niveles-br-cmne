@@ -7,7 +7,7 @@
      guarda su propia copia de los datos en el celular.
    armar.mjs reemplaza __VERSION__ por una huella de la página: cada publicación nueva
    instala una versión nueva del service worker y borra las copias viejas. */
-const VERSION = "c9b7a65f16ed";
+const VERSION = "30b794e7284d";
 const CACHE = "niveles-br-" + VERSION;
 const PAGINA = "./";   // "./" en el sitio publicado; "./app.html" en la prueba local
 const ARCHIVOS = [PAGINA, "./manifest.webmanifest", "./icono.svg", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
@@ -37,7 +37,9 @@ async function primeroLaRed(req) {
   const cache = await caches.open(CACHE);
   // Se guarda por dirección, sin lo que va después de «?» o «#».
   const u = new URL(req.url), llave = u.origin + u.pathname;
-  const deLaRed = fetch(req).then((r) => {
+  // «no-cache»: que el navegador pregunte siempre al sitio si hay algo nuevo (GitHub Pages deja copias por 10 min).
+  // Se pide por la dirección y no con el pedido original: un pedido de navegación no acepta opciones nuevas.
+  const deLaRed = fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then((r) => {
     if (r && r.ok) cache.put(llave, r.clone());
     return r;
   });
