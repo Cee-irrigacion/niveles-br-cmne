@@ -594,7 +594,7 @@ const ICO = {
   atencion: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L22 20H2L12 3.5z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>',
   critico: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5h8l5.5 5.5v8L16 21.5H8L2.5 16V8L8 2.5z"/><path d="M12 7.5v5.5M12 16.2v.3"/></svg>',
   desborde: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c2.5-2.5 4.5-2.5 7 0s4.5 2.5 7 0 4-2 6 0M2 14c2.5-2.5 4.5-2.5 7 0s4.5 2.5 7 0 4-2 6 0M2 20c2.5-2.5 4.5-2.5 7 0s4.5 2.5 7 0 4-2 6 0"/></svg>',
-  sindato: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.5"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 16.8v.2"/></svg>',
+  sindato: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
   sube: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/></svg>',
   baja: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5"/></svg>',
   estable: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M4 12h16"/></svg>',
@@ -643,8 +643,8 @@ function tendTxt(r) {
 
 /* ============================ TABLERO DE SITUACIÓN ============================ */
 // Lo primero que se ve: estado general, planes y qué hay que hacer. El margen de cada boca está en el esquema.
-// Sin evento abierto: «Funcionamiento normal». Con evento, una medición vieja nunca se muestra como si fuera de ahora:
-// pasa a «Sin medición reciente» y dice qué marcaba.
+// Sin evento abierto: «Funcionamiento normal». Con evento y una medición vieja: el estado de la última ronda, con
+// «Según la última ronda · hace X» arriba para que no se lea como si fuera de ahora.
 const SVG_A = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 const ICO_RELOJ = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
 const ICO_NUBE = SVG_A + '<path d="M7 17.5a4.5 4.5 0 1 1 1.4-8.8A6 6 0 0 1 19.4 11a3.3 3.3 0 0 1-.7 6.5H7z"/></svg>';
@@ -692,16 +692,15 @@ function renderTitular(R, t) {
   // ---- Estado general
   const enEvento = eventoAbierto(t);
   const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
-  // Con evento y sin medición reciente: si lo último medido estaba todo normal y no hay planes en marcha, se ve
-  // «Funcionamiento normal» en verde (pedido del 05/12/2026). La edad del dato queda en «Última medición» y, si hace
-  // falta, «Pedir una ronda nueva» en lo pendiente. Si lo último no era normal, «Sin medición reciente» con lo que marcaba.
-  const marcabaNormal = conDato.length > 0 && conDato.every(r => r.estado === "normal") && P.A.estado !== "activo" && P.B.estado !== "activo";
-  let e, txt;
+  // Con evento y sin medición reciente (pedido del 05/12/2026): no hay más cartel gris «Sin medición reciente». Se ve el
+  // estado de la última ronda con su color e ícono («Funcionamiento normal» si estaba todo normal), y arriba dice que es
+  // según la última ronda y de cuándo. La edad queda también en «Última medición» y «Pedir una ronda nueva» en lo pendiente.
+  let e, txt, segunUltima = false;
   if (!enEvento) { e = "normal"; txt = ""; }
-  else if (!vivos.length && marcabaNormal) { e = "normal"; txt = ""; }
+  else if (!vivos.length && !conDato.length) { e = "sindato"; txt = "Todavía no hay mediciones cargadas."; }
   else if (!vivos.length) {
-    e = "sindato";
-    txt = tUlt ? "Última ronda: " + fDiaHora(tUlt) + (ahora ? " (" + fEdad((t - tUlt) / 60000) + ")" : "") + ". " + (resumen(conDato) ? "Marcaba: " + resumen(conDato) + "." : "Marcaba niveles normales.") : "Todavía no hay mediciones cargadas.";
+    e = peorDe(conDato); segunUltima = true;
+    txt = e === "normal" ? "" : resumen(conDato) + ".";
   } else {
     e = peorDe(vivos);
     if (e === "normal") { const p = vivos.slice().sort(porMargen)[0]; txt = "Todas lejos del crítico. La más cerca: " + nom(p) + " a " + p.margenCm + " cm."; }
@@ -712,7 +711,7 @@ function renderTitular(R, t) {
   const hechos = [];
   if (tUlt) {
     hechos.push({ mal: ahora && enEvento && viejas.length > 0, ico: ICO_RELOJ, txt: "Última medición: " + hd(tUlt) + (ahora ? " · " + fEdad((t - tUlt) / 60000) : "") });
-    if (enEvento && viejas.length && vivos.length) hechos.push({ mal: true, ico: ICO.sindato, txt: "Sin medición reciente: " + lista(viejas.map(nom)) });
+    if (enEvento && viejas.length && vivos.length) hechos.push({ mal: true, ico: ICO.sindato, txt: "Falta medir: " + lista(viejas.map(nom)) });
   }
   const conTend = enEvento ? vivos.filter(r => r.tend) : [], sube = conTend.filter(r => r.tend === "sube"), baja = conTend.filter(r => r.tend === "baja");
   if (sube.length) hechos.push({ mal: true, ico: ICO.sube, txt: sube.length > 1 && sube.length === vivos.length ? "El agua sube en las " + sube.length + " bocas" : "El agua sube en " + lista(sube.map(nom)) });
@@ -794,14 +793,16 @@ function renderTitular(R, t) {
 
   const el = $("#titular");
   // Se anuncia sólo cuando cambia el estado general mirando «ahora», no en cada actualización.
-  const rotGral = e === "normal" ? "Funcionamiento normal" : e === "sindato" ? "Sin medición reciente" : L.ROTULO[e];
+  const rotGral = e === "normal" ? "Funcionamiento normal" : e === "sindato" ? "Sin mediciones" : L.ROTULO[e];
+  const cuandoSit = segunUltima ? "Según la última ronda · " + (ahora ? fEdad((t - tUlt) / 60000) : fDiaHora(tUlt))
+    : ahora ? "Situación general · ahora" : "Situación general · " + fDia(t) + " " + fHora(t);
   if (ahora && ultimoAnuncio !== null && ultimoAnuncio !== rotGral) avisar("Situación general: " + rotGral + (txt ? ". " + txt : "."));
   if (ahora) ultimoAnuncio = rotGral;
   SIT = { R, t, ahora, e, rot: rotGral, txt, tUlt, hechos: hechos.map(h => ({ txt: h.txt, mal: !!h.mal })), planes: planesImg };
   el.innerHTML =
     (ahora ? "" : '<p class="aviso repaso">Repaso del registro: ' + fFecha(t) + " a las " + fHora(t) + ". No es la situación de hoy.</p>") +
     '<div class="sit e-' + e + '"><div class="sit-cab"><div class="sit-ico">' + ICO[e] + "</div><div>" +
-    '<p class="sit-rot">' + (ahora ? "Situación general · ahora" : "Situación general · " + fDia(t) + " " + fHora(t)) + "</p>" +
+    '<p class="sit-rot">' + esc(cuandoSit) + "</p>" +
     '<h2 class="sit-est">' + esc(rotGral) + "</h2>" + (txt ? '<p class="sit-txt">' + esc(txt) + "</p>" : "") + "</div></div>" +
     (hechos.length ? '<div class="hechos">' + hechos.map(h => '<span class="hecho' + (h.mal ? " mal" : "") + '">' + h.ico + esc(h.txt) + "</span>").join("") + "</div>" : "") + "</div>" +
     '<div class="pl2">' + planes + "</div>" +
@@ -1612,7 +1613,7 @@ $("#c-listo").addEventListener("click", ev => {
 });
 let fotosParaCompartir = [];
 function volverACargar() {
-  $("#c-listo").hidden = true; $("#c-ronda").hidden = false; $("#c-nov").hidden = false; $("#c-pegar").hidden = false;
+  $("#c-listo").hidden = true; $("#c-ronda").hidden = false; $("#c-nov").hidden = false; $("#c-pegar").hidden = !verPegar();
   $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = ""; renderFilas(); renderMias(); renderAcciones();
 }
 
@@ -1703,27 +1704,24 @@ async function enviarYMostrar(id, que, t, cuerpo, txt, alVisor, extra) {
 
 /* ---------- Novedades de un toque ---------- */
 // Cuatro botones siempre: el paso que sigue en el Plan A, el que sigue en el Plan B, desborde y otra novedad.
-// Lo raro (que no autoricen el B, que cambie el caudal) va como botón chico abajo, sólo cuando puede pasar.
+// Plan B: sólo empieza y termina (pedido del 05/12/2026: la autorización se registra en el grupo de WhatsApp). Los
+// tipos b_pedido / b_autorizado / b_rechazado quedan en la base y en la lógica para lo ya cargado y los mensajes pegados.
+// El cambio de caudal va como botón chico abajo, sólo con la motobomba en marcha.
 // Primer toque: elige. Segundo toque en el mismo botón: guarda (evita cargas por un roce en el bolsillo).
 const ACC = {
   a_inicio: ["Empieza el Plan A", "Derivación al predio Oltra"],
   a_fin: ["Termina el Plan A", "Se corta la derivación"],
-  b_pedido: ["Se pide el Plan B", "Autorización al Subdelegado"],
-  b_autorizado: ["Plan B autorizado", "Llegó la autorización"],
-  b_encendido: ["Motobomba encendida", "Empieza el bombeo"],
-  b_apagado: ["Motobomba apagada", "Termina el bombeo"],
+  b_encendido: ["Empieza el Plan B", "Motobomba encendida"],
+  b_apagado: ["Termina el Plan B", "Motobomba apagada"],
   desborde: ["Desborde en la calle", "Agua saliendo por una tapa"],
   aviso: ["Otra novedad", "Escribí qué pasó abajo"],
-  b_rechazado: ["No autorizaron el Plan B"],
   b_caudal: ["Cambió el caudal de la motobomba"],
 };
 function accionesAhora(P) {
   const b = P.B.estado;
   return {
-    grandes: [P.A.estado === "activo" ? "a_fin" : "a_inicio",
-      b === "pedido" ? "b_autorizado" : b === "autorizado" ? "b_encendido" : b === "activo" ? "b_apagado" : "b_pedido",
-      "desborde", "aviso"],
-    chicas: b === "pedido" ? ["b_rechazado"] : b === "activo" ? ["b_caudal"] : [],
+    grandes: [P.A.estado === "activo" ? "a_fin" : "a_inicio", b === "activo" ? "b_apagado" : "b_encendido", "desborde", "aviso"],
+    chicas: b === "activo" ? ["b_caudal"] : [],
   };
 }
 // Novedades que piden foto (la base también las exige: base/08_foto_novedad.sql).
@@ -1992,7 +1990,9 @@ function irA(v) {
   est.vista = v;
   $("#v-ver").hidden = v !== "ver"; $("#v-cargar").hidden = v !== "cargar";
   $("#b-ver").setAttribute("aria-pressed", String(v === "ver")); $("#b-cargar").setAttribute("aria-pressed", String(v === "cargar"));
-  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); renderAcciones(); if (REAL && !gpsVigente()) ubicacionAlEntrar(); }
+  // «Registrar mi ubicación» se sacó el 05/12/2026 (pedido del jefe de César: cada BR está en otro lugar y no aporta).
+  // El código del GPS queda sin usar: la ronda va sin ubicación (p_gps null) y la base lo acepta.
+  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); renderAcciones(); }
   window.scrollTo(0, 0);
 }
 $("#b-ver").addEventListener("click", () => irA("ver"));
@@ -2048,9 +2048,13 @@ async function refrescar() {
   })();
   try { await refrescando; } finally { refrescando = null; }
 }
+// En la maqueta (sin base) se muestra siempre; en la app real, sólo con clave de administrador.
+function verPegar() { if (!REAL) return true; const s = con.sesion(); return !!s && s.tipo === "admin"; }
 function entrarConSesion() {
   const s = con.sesion();
-  $("#b-cargar").hidden = s.tipo === "visor"; mostrarCuenta();
+  // «Pasar mensajes del grupo» sólo con clave de administrador (pedido del 05/12/2026: que los técnicos carguen en la
+  // app y no manden sólo el mensaje). Las claves de carga ven la ronda y las novedades.
+  $("#b-cargar").hidden = s.tipo === "visor"; $("#c-pegar").hidden = !verPegar(); mostrarCuenta();
   const cp = con.copia();
   if (cp.datos && cp.capas) { aplicarServidor(cp); enLinea = false; arrancarApp(); estadoConexion(); }
   else { mostrarPantalla("cargando"); $("#cargando").textContent = "Cargando los datos…"; }
