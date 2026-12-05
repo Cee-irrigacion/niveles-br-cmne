@@ -33,6 +33,36 @@ self.addEventListener("fetch", (ev) => {
   ev.respondWith(primeroLaRed(req));
 });
 
+/* Avisos al celular (base/09_avisos.sql y la función «avisar» de Supabase).
+   Llega {titulo, texto, nivel, urgente}; se muestra siempre (los navegadores lo exigen) y al tocarla abre la app. */
+self.addEventListener("push", (ev) => {
+  let a = {};
+  try { a = ev.data ? ev.data.json() : {}; } catch (e) { a = { texto: ev.data ? ev.data.text() : "" }; }
+  const urgente = !!a.urgente;
+  ev.waitUntil(self.registration.showNotification(a.titulo || "Niveles en bocas de registro", {
+    body: a.texto || "Hay novedades en las bocas de registro.",
+    icon: "./icono-192.png",
+    badge: "./icono-192.png",
+    tag: "niveles-br-" + (a.nivel || "aviso") + (a.nivel === "plan" || a.nivel === "prueba" ? "-" + (a.id || Date.now()) : ""),
+    renotify: true,
+    requireInteraction: urgente,
+    vibrate: urgente ? [400, 150, 400, 150, 800] : [200],
+    data: { url: PAGINA },
+  }));
+});
+
+self.addEventListener("notificationclick", (ev) => {
+  ev.notification.close();
+  const destino = new URL((ev.notification.data && ev.notification.data.url) || PAGINA, self.registration.scope).href;
+  ev.waitUntil((async () => {
+    const abiertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of abiertas) {
+      if (c.url.startsWith(self.registration.scope) && "focus" in c) return c.focus();
+    }
+    return self.clients.openWindow(destino);
+  })());
+});
+
 async function primeroLaRed(req) {
   const cache = await caches.open(CACHE);
   // Se guarda por dirección, sin lo que va después de «?» o «#».

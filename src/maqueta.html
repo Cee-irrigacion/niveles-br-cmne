@@ -101,6 +101,10 @@ main{padding-bottom:104px}
 .cuenta{margin-top:10px;display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;font-size:.7812rem;color:var(--nav-txt-2)}
 .cuenta button{background:transparent;border:1px solid rgba(255,255,255,.45);color:var(--nav-txt);border-radius:999px;padding:4px 12px;min-height:34px;font-size:.7812rem;font-weight:650}
 .cuenta button.pel{border-color:#ffb0b0;color:#ffd6d6}
+.cuenta #avisos-btn{display:inline-flex;align-items:center;gap:6px}
+.cuenta #avisos-btn svg{width:1rem;height:1rem;flex:none}
+.cuenta #avisos-btn.on{border-color:#8fe0bd;color:#c9f5e1}
+#avisos-st{flex-basis:100%;color:var(--nav-txt);line-height:1.35}
 /* Novedades de un toque */
 .acc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .acc button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:66px;padding:9px 12px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;font-weight:650;font-size:.9375rem;line-height:1.25;color:var(--txt)}
@@ -326,7 +330,7 @@ dialog:modal{overscroll-behavior:contain}
     <div class="org"><span>Departamento General de Irrigación · DIRCAS</span><span class="maq" id="modo">Maqueta</span></div>
     <h1>Niveles en bocas de registro</h1>
     <p>Colectora Máxima Noreste · calle 2 de Mayo, Los Corralitos, Guaymallén</p>
-    <div class="cuenta" id="cuenta" hidden><span id="cuenta-txt"></span><button type="button" id="cambiar-clave">Cambiar clave</button></div>
+    <div class="cuenta" id="cuenta" hidden><span id="cuenta-txt"></span><button type="button" id="cambiar-clave">Cambiar clave</button><button type="button" id="avisos-btn" hidden>Activar avisos</button><button type="button" id="avisos-probar" hidden>Probar aviso</button><span id="avisos-st" role="status" hidden></span></div>
   </div>
 </header>
 
@@ -2066,7 +2070,7 @@ function entrarConSesion() {
   const s = con.sesion();
   // «Pasar mensajes del grupo» sólo con clave de administrador (pedido del 05/12/2026: que los técnicos carguen en la
   // app y no manden sólo el mensaje). Las claves de carga ven la ronda y las novedades.
-  $("#b-cargar").hidden = s.tipo === "visor"; $("#c-pegar").hidden = !verPegar(); mostrarCuenta();
+  $("#b-cargar").hidden = s.tipo === "visor"; $("#c-pegar").hidden = !verPegar(); mostrarCuenta(); avisosIniciar();
   const cp = con.copia();
   if (cp.datos && cp.capas) { aplicarServidor(cp); enLinea = false; arrancarApp(); estadoConexion(); }
   else { mostrarPantalla("cargando"); $("#cargando").textContent = "Cargando los datos…"; }
@@ -2102,6 +2106,69 @@ function pedirSalir(b, txt0) {
   con.salir(); location.reload();
 }
 $("#cambiar-clave").addEventListener("click", ev => pedirSalir(ev.currentTarget, "Cambiar clave"));
+
+/* ---------- Avisos al celular (notificaciones, base/09_avisos.sql y base/avisos/index.ts) ---------- */
+// El botón aparece sólo si la función «avisar» de Supabase ya está instalada (devuelve su clave pública).
+// En iPhone los avisos sólo funcionan con la app agregada a la pantalla de inicio (iOS 16.4 o más nuevo).
+const AV = { publica: null, sub: null };
+const ICO_CAMPANA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+const esIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const instalada = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const pushPosible = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const b64aBytes = s => { const b = atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+function avisosTxt(t) { const el = $("#avisos-st"); el.hidden = !t; el.textContent = t || ""; }
+function pintarAvisos() {
+  const b = $("#avisos-btn");
+  b.innerHTML = ICO_CAMPANA + (AV.sub ? "Avisos activados" : "Activar avisos");
+  b.classList.toggle("on", !!AV.sub);
+  $("#avisos-probar").hidden = !AV.sub;
+}
+const registrarSub = sub => con.rpc("app_avisos_suscribir", { p_clave: con.sesion().clave, p_sub: sub.toJSON() });
+async function avisosIniciar() {
+  try {
+    const r = await fetch(CONEXION.url.replace(/\/+$/, "") + "/functions/v1/avisar?publica=1", { cache: "no-store" });
+    AV.publica = r.ok ? (await r.json()).publica || null : null;
+  } catch (e) { AV.publica = null; }
+  if (!AV.publica) return;   // todavía no está instalada: no se muestra nada
+  $("#avisos-btn").hidden = false;
+  try {
+    if (pushPosible() && Notification.permission === "granted") {
+      const reg = await navigator.serviceWorker.ready;
+      AV.sub = await reg.pushManager.getSubscription();
+      if (AV.sub) await registrarSub(AV.sub);   // queda atado a la clave de ahora (por si se cambió de clave)
+    }
+  } catch (e) { /* se reintenta con el botón */ }
+  pintarAvisos();
+}
+$("#avisos-btn").addEventListener("click", async () => {
+  if (AV.sub) { avisosTxt("Este celular recibe los avisos de las bocas. Para dejar de recibirlos, quitá el permiso de notificaciones de la app en los ajustes."); return; }
+  if (!pushPosible() || (esIOS && !instalada())) {
+    avisosTxt(esIOS ? "En iPhone los avisos funcionan con la app en la pantalla de inicio: tocá Compartir → «Agregar a inicio» y abrila desde el ícono."
+      : "Este navegador no recibe avisos. Probá con Chrome.");
+    return;
+  }
+  if (Notification.permission === "denied") { avisosTxt("Las notificaciones están bloqueadas para esta app. Habilitalas en los ajustes del celular y volvé a tocar."); return; }
+  avisosTxt("Activando…");
+  try {
+    // El permiso se pide directo desde el toque: iPhone no lo acepta de otra forma.
+    if (await Notification.requestPermission() !== "granted") { avisosTxt("Sin permiso no llegan los avisos. Podés activarlo cuando quieras."); return; }
+    const reg = await navigator.serviceWorker.ready;
+    AV.sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aBytes(AV.publica) });
+    await registrarSub(AV.sub);
+    avisosTxt("Listo: este celular va a recibir los avisos. Tocá «Probar aviso» para ver cómo llegan.");
+    avisar("Avisos activados.");
+  } catch (e) {
+    AV.sub = null;
+    avisosTxt("No se pudieron activar los avisos: " + (e.red ? "sin conexión. Probá de nuevo." : e.message));
+  }
+  pintarAvisos();
+});
+$("#avisos-probar").addEventListener("click", async () => {
+  try {
+    await con.rpc("app_avisos_prueba", { p_clave: con.sesion().clave, p_endpoint: AV.sub.endpoint });
+    avisosTxt("Prueba pedida: en unos segundos tiene que llegar una notificación.");
+  } catch (e) { avisosTxt(e.red ? "Sin conexión." : e.message); }
+});
 
 if (!REAL) {
   iniciarCargar(); mapaInteraccion(); renderVer();

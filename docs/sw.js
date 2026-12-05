@@ -7,7 +7,7 @@
      guarda su propia copia de los datos en el celular.
    armar.mjs reemplaza __VERSION__ por una huella de la página: cada publicación nueva
    instala una versión nueva del service worker y borra las copias viejas. */
-const VERSION = "30b794e7284d";
+const VERSION = "c26a38955af6";
 const CACHE = "niveles-br-" + VERSION;
 const PAGINA = "./";   // "./" en el sitio publicado; "./app.html" en la prueba local
 const ARCHIVOS = [PAGINA, "./manifest.webmanifest", "./icono.svg", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
@@ -31,6 +31,36 @@ self.addEventListener("fetch", (ev) => {
   // Sólo lo propio y sólo lecturas: la base, las llamadas a otras direcciones y los envíos siguen de largo.
   if (req.method !== "GET" || u.origin !== self.location.origin || u.pathname.includes("/rest/") || u.pathname.includes("/_prueba/")) return;
   ev.respondWith(primeroLaRed(req));
+});
+
+/* Avisos al celular (base/09_avisos.sql y la función «avisar» de Supabase).
+   Llega {titulo, texto, nivel, urgente}; se muestra siempre (los navegadores lo exigen) y al tocarla abre la app. */
+self.addEventListener("push", (ev) => {
+  let a = {};
+  try { a = ev.data ? ev.data.json() : {}; } catch (e) { a = { texto: ev.data ? ev.data.text() : "" }; }
+  const urgente = !!a.urgente;
+  ev.waitUntil(self.registration.showNotification(a.titulo || "Niveles en bocas de registro", {
+    body: a.texto || "Hay novedades en las bocas de registro.",
+    icon: "./icono-192.png",
+    badge: "./icono-192.png",
+    tag: "niveles-br-" + (a.nivel || "aviso") + (a.nivel === "plan" || a.nivel === "prueba" ? "-" + (a.id || Date.now()) : ""),
+    renotify: true,
+    requireInteraction: urgente,
+    vibrate: urgente ? [400, 150, 400, 150, 800] : [200],
+    data: { url: PAGINA },
+  }));
+});
+
+self.addEventListener("notificationclick", (ev) => {
+  ev.notification.close();
+  const destino = new URL((ev.notification.data && ev.notification.data.url) || PAGINA, self.registration.scope).href;
+  ev.waitUntil((async () => {
+    const abiertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of abiertas) {
+      if (c.url.startsWith(self.registration.scope) && "focus" in c) return c.focus();
+    }
+    return self.clients.openWindow(destino);
+  })());
 });
 
 async function primeroLaRed(req) {

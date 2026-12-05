@@ -5,8 +5,10 @@
 // Sin archivos extra carga tres bocas de ejemplo; con los de privado/ carga las reales.
 // Ayudas de prueba (sólo en este servidor):
 //   GET /_prueba/claves         → las claves creadas al arrancar
+//   GET /_prueba/avisos         → los avisos que habría mandado la función «avisar» (base/09_avisos.sql)
 //   GET /_prueba/red?cortar=1   → simula que no hay señal (las llamadas a la API se cortan); cortar=0 la devuelve
 import http from "node:http";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +19,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUERTO = Number(process.env.PUERTO || 8766);
 const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["base/01_esquema.sql", "base/02_capas.sql", "base/03_fotos.sql", "base/04_lluvia.sql", "base/05_pronostico.sql", "base/06_modelo.sql", "base/07_contingencias.sql", "base/08_foto_novedad.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, f), "utf8"));
+for (const f of ["base/01_esquema.sql", "base/02_capas.sql", "base/03_fotos.sql", "base/04_lluvia.sql", "base/05_pronostico.sql", "base/06_modelo.sql", "base/07_contingencias.sql", "base/08_foto_novedad.sql", "base/09_avisos.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 const extra = process.argv.slice(2);
 if (extra.length) for (const f of extra) { await db.exec(fs.readFileSync(path.resolve(f), "utf8")); console.log("cargado", f); }
 else {
@@ -38,6 +40,15 @@ for (const [t, e] of [["carga", "Cuadrilla de prueba"], ["visor", "Visor de prue
 console.log("claves de prueba:", claves);
 
 let sinRed = false;
+// Avisos (base/09_avisos.sql): clave pública de prueba (no sirve para mandar nada de verdad) y lo «mandado».
+const VAPID_PRUEBA = (() => { const e = crypto.createECDH("prime256v1"); e.generateKeys(); return e.getPublicKey("base64url"); })();
+const avisosMandados = [];
+async function despacharAvisos() {
+  const r = await db.query("select avisos_tomar() as a");
+  const lista = r.rows[0].a || [];
+  lista.forEach((a) => avisosMandados.push({ ...a, destinos: a.destinos.length }));
+  return lista.reduce((n, a) => n + a.destinos.length, 0);
+}
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey, content-type, accept, authorization", "Access-Control-Allow-Methods": "POST, GET, OPTIONS" };
 const ESTADO = { "28000": 401, "42501": 403, "42883": 404, P0001: 400 };
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };
@@ -47,6 +58,14 @@ http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
   if (u.pathname === "/_prueba/claves") { res.writeHead(200, { ...CORS, "Content-Type": "application/json" }); return res.end(JSON.stringify(claves)); }
   if (u.pathname === "/_prueba/red") { sinRed = u.searchParams.get("cortar") === "1"; res.writeHead(200, CORS); return res.end(sinRed ? "sin red" : "con red"); }
+  // Imitación de la función «avisar» (base/avisos/index.ts): da una clave pública de prueba y, en vez de mandar
+  // notificaciones, guarda lo que habría mandado (se ve en /_prueba/avisos).
+  if (u.pathname === "/functions/v1/avisar") {
+    res.writeHead(200, { ...CORS, "Content-Type": "application/json" });
+    if (req.method === "GET") return res.end(JSON.stringify({ publica: VAPID_PRUEBA }));
+    return res.end(JSON.stringify({ enviados: await despacharAvisos() }));
+  }
+  if (u.pathname === "/_prueba/avisos") { res.writeHead(200, { ...CORS, "Content-Type": "application/json" }); return res.end(JSON.stringify(avisosMandados)); }
   const m = u.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/);
   if (m && req.method === "POST") {
     if (sinRed) return req.socket.destroy();
@@ -63,6 +82,8 @@ http.createServer(async (req, res) => {
       const r = await db.query(sql, valores);
       res.writeHead(200, { ...CORS, "Content-Type": "application/json" });
       res.end(JSON.stringify(r.rows[0].r));
+      await db.exec("reset role");
+      try { await despacharAvisos(); } catch (e) { console.log("avisos:", e.message); }   // acá no hay pg_net: lo que haría «avisar»
     } catch (e) {
       res.writeHead(ESTADO[e.code] || (String(e.code).startsWith("2") ? 400 : 500), { ...CORS, "Content-Type": "application/json" });
       res.end(JSON.stringify({ code: e.code, message: e.message, details: null, hint: null }));
