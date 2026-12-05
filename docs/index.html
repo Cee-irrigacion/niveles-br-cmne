@@ -1435,8 +1435,14 @@ function renderTitular(R, t) {
 
   // ---- Estado general
   const enEvento = eventoAbierto(t);
+  const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
+  // Con evento y sin medición reciente: si lo último medido estaba todo normal y no hay planes en marcha, se ve
+  // «Funcionamiento normal» en verde (pedido del 05/12/2026). La edad del dato queda en «Última medición» y, si hace
+  // falta, «Pedir una ronda nueva» en lo pendiente. Si lo último no era normal, «Sin medición reciente» con lo que marcaba.
+  const marcabaNormal = conDato.length > 0 && conDato.every(r => r.estado === "normal") && P.A.estado !== "activo" && P.B.estado !== "activo";
   let e, txt;
   if (!enEvento) { e = "normal"; txt = ""; }
+  else if (!vivos.length && marcabaNormal) { e = "normal"; txt = ""; }
   else if (!vivos.length) {
     e = "sindato";
     txt = tUlt ? "Última ronda: " + fDiaHora(tUlt) + (ahora ? " (" + fEdad((t - tUlt) / 60000) + ")" : "") + ". " + (resumen(conDato) ? "Marcaba: " + resumen(conDato) + "." : "Marcaba niveles normales.") : "Todavía no hay mediciones cargadas.";
@@ -1469,7 +1475,6 @@ function renderTitular(R, t) {
   // ---- Planes y lo que hay que hacer
   const pend = [];
   (enEvento ? vivos : []).filter(r => r.estado === "desborde").forEach(r => pend.push({ e: "desborde", txt: nom(r) + " desborda: agua en la vía pública. Cargá la novedad y avisá al grupo." }));
-  const P = L.estadoPlanes(novedades().filter(n => !S.evento || t < S.evento.inicio || n.t >= S.evento.inicio), t);
   const planesImg = {};
   const tarjeta = k => {
     const bocas = R.filter(r => r.boca.plan === k), vb = bocas.filter(r => r.ultima && !r.viejo);

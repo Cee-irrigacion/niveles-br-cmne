@@ -335,6 +335,8 @@ test("comparar lluvia: AEMSA contra la DCC, con las dos formas de sumar la DCC y
     [5, 7.5, 5, 4, "10:30", "11:40"]);
   const a = filas.find((x) => x.estacion === "Los Álamos");
   assert.deepEqual([+a.aemsa_dia_mm, +a.dcc_suma_registros_mm], [1.4, 1.2]);
-  // Fuera del período (el 04/12) no aparece.
-  assert.equal(filas.length, 2);
+  // Fuera del período (el 04/12) no aparece. No se cuenta el total de filas: otras pruebas guardan lluvia con la
+  // hora actual y, si se corre el 05 o 06/12/2026, caen dentro del período.
+  assert.ok(filas.every((x) => ["2026-12-05", "2026-12-06"].includes(new Date(x.dia).toISOString().slice(0, 10))));
+  assert.ok(!filas.some((x) => x.estacion === "Las Violetas" && +x.dcc_suma_registros_mm === 9));
 });
