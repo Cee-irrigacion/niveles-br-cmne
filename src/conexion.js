@@ -15,6 +15,7 @@
     const A = opc.almacen, P = opc.prefijo || "niveles_br_cmne_v2_";
     const pedir = opc.fetch, ahora = opc.ahora || (() => Date.now());
     const ESPERA_MS = opc.esperaMs || 20000;
+    const ESPERA_FOTO_MS = opc.esperaFotoMs || 120000;
 
     const leer = (k, def) => { try { const v = A.getItem(P + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } };
     // Devuelve false si no se pudo guardar (memoria del navegador llena o bloqueada).
@@ -22,10 +23,11 @@
 
     /* ---------- Llamada a la base ---------- */
     // Error con tres sabores: .red (no hubo respuesta: se reintenta), .clave (clave inválida) o rechazo del servidor.
-    async function rpc(fn, args) {
+    // esperaMs: cuánto se espera la respuesta (las fotos, con poca señal, necesitan más que el resto).
+    async function rpc(fn, args, esperaMs) {
       let r, texto;
       const ctl = typeof AbortController === "function" ? new AbortController() : null;
-      const reloj = ctl ? setTimeout(() => ctl.abort(), ESPERA_MS) : null;
+      const reloj = ctl ? setTimeout(() => ctl.abort(), esperaMs || ESPERA_MS) : null;
       try {
         r = await pedir(URL_BASE + "/rest/v1/rpc/" + fn, {
           method: "POST",
@@ -153,7 +155,8 @@
           if (it.estado !== "pendiente") { res.rechazados++; continue; }
           if (!s || res.red || res.clave) { res.pendientes++; continue; }
           try {
-            const r = await rpc(FN[it.tipo], Object.assign({ p_clave: s.clave }, it.args));
+            // Una foto pesa unos 200 KB: con la señal de la colectora puede tardar más de 20 s (08/12/2026). Se le dan 2 min.
+            const r = await rpc(FN[it.tipo], Object.assign({ p_clave: s.clave }, it.args), it.tipo === "foto" || it.tipo === "novedad_foto" ? ESPERA_FOTO_MS : undefined);
             guardarCola(cola().filter((x) => x.idCola !== it.idCola));
             res.enviados++;
             if (opc.alEnviar) opc.alEnviar(it, r);

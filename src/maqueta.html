@@ -1502,18 +1502,18 @@ function renderFilas() {
 /* ---------- Fotos de la ronda: se achican en el celular antes de guardarlas ---------- */
 const ICO_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const fotosRonda = {};
-// Lado mayor de 1280 px y JPEG de hasta unos 300 KB: se ve bien el agua y entra en la memoria del celular.
-// Al redibujarla se pierden los datos ocultos de la cámara (modelo, ubicación), que no hacen falta.
+// Lado mayor de 1024 px y JPEG de hasta unos 220 KB (08/12/2026: antes 1280 px y 300 KB): se ve bien el agua y sube
+// más rápido con poca señal. Al redibujarla se pierden los datos ocultos de la cámara (modelo, ubicación).
 async function achicarFoto(archivo) {
   const url = URL.createObjectURL(archivo);
   try {
-    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error("No se pudo leer la foto.")); i.src = url; });
-    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error("No se pudo leer la foto. Probá de nuevo o sacala con la cámara del celular y elegila de la galería.")); i.src = url; });
+    const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
     const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
     cv.getContext("2d").drawImage(img, 0, 0, w, h);
     let q = 0.72, du = cv.toDataURL("image/jpeg", q);
-    while (du.length > 400000 && q > 0.4) { q -= 0.08; du = cv.toDataURL("image/jpeg", q); }
+    while (du.length > 300000 && q > 0.4) { q -= 0.08; du = cv.toDataURL("image/jpeg", q); }
     if (!du.startsWith("data:image/jpeg")) throw new Error("Este navegador no pudo convertir la foto.");
     return { datos: du.slice(du.indexOf(",") + 1), ancho: w, alto: h, t: Date.now() };
   } finally { URL.revokeObjectURL(url); }
@@ -2025,7 +2025,12 @@ $("#b-ver").addEventListener("click", () => { irA("ver"); recargarSiSePuede(); }
 $("#b-cargar").addEventListener("click", () => irA("cargar"));
 // Versión nueva publicada (ver el registro del service worker): recargar, salvo que haya algo escrito sin guardar.
 let recargaPendiente = false;
+// Al tocar «Foto» el celular abre la cámara y la app queda atrás: al volver no se recarga (se perdería la foto).
+let eligiendoFoto = 0;
+document.addEventListener("click", ev => { if (ev.target.closest('input[type="file"], .foto-btn')) eligiendoFoto = Date.now(); }, true);
 function hayCargaSinGuardar() {
+  if (Date.now() - eligiendoFoto < 5 * 60000) return true;
+  if (Object.keys(fotosRonda).length || fotoNov) return true;
   if (est.vista !== "cargar") return false;
   return [...document.querySelectorAll('#c-ronda input[id^="in-"], #c-ronda input[id^="obs-"], #n-txt, #n-caudal, #n-rpm, #p-txt')]
     .some(el => el.value && el.value.trim()) || [...document.querySelectorAll('#c-ronda input[id^="des-"]')].some(el => el.checked) || !!nSel || !!fotoNov;
