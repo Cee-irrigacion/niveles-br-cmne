@@ -19,7 +19,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUERTO = Number(process.env.PUERTO || 8766);
 const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["base/01_esquema.sql", "base/02_capas.sql", "base/03_fotos.sql", "base/04_lluvia.sql", "base/05_pronostico.sql", "base/06_modelo.sql", "base/07_contingencias.sql", "base/08_foto_novedad.sql", "base/09_avisos.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, f), "utf8"));
+for (const f of ["base/01_esquema.sql", "base/02_capas.sql", "base/03_fotos.sql", "base/04_lluvia.sql", "base/05_pronostico.sql", "base/06_modelo.sql", "base/07_contingencias.sql", "base/08_foto_novedad.sql", "base/09_avisos.sql", "base/10_cargada_tarde.sql"]) await db.exec(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 const extra = process.argv.slice(2);
 if (extra.length) for (const f of extra) { await db.exec(fs.readFileSync(path.resolve(f), "utf8")); console.log("cargado", f); }
 else {

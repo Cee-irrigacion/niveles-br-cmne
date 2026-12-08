@@ -87,6 +87,14 @@ create or replace function _cm(p numeric) returns text language sql immutable as
   select round(p * 100)::int || ' cm'
 $$;
 
+-- « Ronda de las 18:15.» o, si llegó a la base más de 15 min después (08/12/2026), « Ronda de las 18:15, cargada a las 19:10.»
+create or replace function _avisos_hora(p_medida timestamptz, p_llego timestamptz) returns text
+language sql stable as $$
+  select ' Ronda de las ' || to_char(p_medida at time zone 'America/Argentina/Mendoza', 'HH24:MI')
+      || case when p_llego - p_medida > interval '15 minutes'
+              then ', cargada a las ' || to_char(p_llego at time zone 'America/Argentina/Mendoza', 'HH24:MI') else '' end || '.'
+$$;
+
 -- Llama a la función «avisar» (si la base tiene pg_net). No espera la respuesta.
 create or replace function _avisos_despachar() returns void
 language plpgsql security definer set search_path = public as $$
@@ -112,6 +120,7 @@ declare
   partes text[] := '{}';
   peores text[] := '{}';
   t_ult timestamptz;
+  t_rec timestamptz;
   hay boolean := false;
   previo boolean;
   plan_a boolean := false; plan_b boolean := false;
@@ -119,7 +128,7 @@ declare
 begin
   for r in
     with ult as (
-      select distinct on (m.br) m.br, m.medido_en, m.distancia_m d, m.desbordando des, b.nivel_critico_m crit, b.plan
+      select distinct on (m.br) m.br, m.medido_en, m.recibido_en, m.distancia_m d, m.desbordando des, b.nivel_critico_m crit, b.plan
         from mediciones m join bocas b on b.br = m.br
        where m.evento_id = p_evento and not m.anulada and b.monitoreada
        order by m.br, m.medido_en desc, m.id desc)
@@ -133,6 +142,7 @@ begin
   loop
     hay := true;
     t_ult := greatest(t_ult, r.medido_en);
+    t_rec := greatest(t_rec, r.recibido_en);
     if r.des or r.d <= 0 then
       g := greatest(g, 4); peores := peores || ('BR ' || r.br || ' desborda');
     elsif r.margen <= 0 then
@@ -162,19 +172,17 @@ begin
     texto := array_to_string(peores, ' · ') || '.'
           || case when plan_a and g = 3 then ' Activar el Plan A.' else '' end
           || case when plan_b and g = 3 then ' Pedir el Plan B.' else '' end
-          || ' Ronda de las ' || to_char(t_ult at time zone 'America/Argentina/Mendoza', 'HH24:MI') || '.';
+          || _avisos_hora(t_ult, t_rec);
     insert into avisos (evento_id, nivel, gravedad, enviar, titulo, texto, para, urgente)
     values (p_evento, nivel, g, enviar, titulo, texto, array['admin', 'visor', 'carga'], g >= 3);
   elsif not previo then
     insert into avisos (evento_id, nivel, gravedad, titulo, texto, para)
     values (p_evento, 'inicio', 1, 'Primera ronda del evento',
-            'Todo normal: ' || array_to_string(partes, ' · ') || '. Ronda de las '
-            || to_char(t_ult at time zone 'America/Argentina/Mendoza', 'HH24:MI') || '.', array['admin']);
+            'Todo normal: ' || array_to_string(partes, ' · ') || '.' || _avisos_hora(t_ult, t_rec), array['admin']);
   else
     insert into avisos (evento_id, nivel, gravedad, titulo, texto, para)
     values (p_evento, 'normal', 1, 'Volvió a la normalidad',
-            'Todas las bocas lejos del crítico. Ronda de las '
-            || to_char(t_ult at time zone 'America/Argentina/Mendoza', 'HH24:MI') || '.', array['admin', 'visor', 'carga']);
+            'Todas las bocas lejos del crítico.' || _avisos_hora(t_ult, t_rec), array['admin', 'visor', 'carga']);
   end if;
 end $$;
 
@@ -327,7 +335,7 @@ end $$;
 -- ---------------------------------------------------------------------
 -- Permisos
 -- ---------------------------------------------------------------------
-revoke execute on function _aviso_ajuste(text), _cm(numeric), _avisos_despachar(), _avisos_evaluar(integer),
+revoke execute on function _aviso_ajuste(text), _cm(numeric), _avisos_hora(timestamptz, timestamptz), _avisos_despachar(), _avisos_evaluar(integer),
   _avisos_tras_ronda(), _avisos_tras_novedad(), avisos_tomar(), avisos_resultado(bigint, integer, integer, bigint[], text)
   from public, anon, authenticated;
 revoke execute on function app_avisos_suscribir(text, jsonb), app_avisos_baja(text, text), app_avisos_prueba(text, text)

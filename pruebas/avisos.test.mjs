@@ -11,7 +11,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["01_esquema", "02_capas", "03_fotos", "04_lluvia", "05_pronostico", "06_modelo", "07_contingencias", "08_foto_novedad", "09_avisos"])
+for (const f of ["01_esquema", "02_capas", "03_fotos", "04_lluvia", "05_pronostico", "06_modelo", "07_contingencias", "08_foto_novedad", "09_avisos", "10_cargada_tarde"])
   await db.exec(fs.readFileSync(path.join(RAIZ, "base", f + ".sql"), "utf8"));
 // Se puede correr de nuevo sin romper nada.
 await db.exec(fs.readFileSync(path.join(RAIZ, "base", "09_avisos.sql"), "utf8"));
@@ -153,4 +153,25 @@ test("un problema con los avisos nunca impide guardar una ronda", async () => {
   } finally {
     await db.exec("update avisos_ajustes set valor = '0.30' where clave = 'alerta_m'");
   }
+});
+
+test("ronda cargada tarde (08/12/2026): el aviso dice cuándo se midió y cuándo se cargó", async () => {
+  await uno("select cerrar_evento()");
+  await ronda({ 1: 0.68, 2: 1.5 }, 55);         // medida hace 55 min, cargada ahora
+  const a = await ultimo();
+  assert.equal(a.nivel, "critico");
+  assert.match(a.texto, /Ronda de las (\d\d:\d\d), cargada a las (\d\d:\d\d)\.$/);
+  const [, med, car] = a.texto.match(/Ronda de las (\d\d:\d\d), cargada a las (\d\d:\d\d)/);
+  assert.notEqual(med, car);
+  await uno("select cerrar_evento()");
+  await ronda({ 1: 0.68, 2: 1.5 }, 10);         // 10 min: no se aclara
+  assert.match((await ultimo()).texto, /Ronda de las \d\d:\d\d\.$/);
+});
+
+test("el visor recibe la hora en que cada medición llegó a la base (rec)", async () => {
+  const d = await comoAnon("select app_datos($1)", [VISOR]);
+  const m = d.mediciones.at(-1);
+  assert.ok(m.rec >= m.t, "rec tiene que ser igual o posterior a t");
+  const vieja = d.mediciones.find((x) => x.rec - x.t > 50 * 60000);
+  assert.ok(vieja, "la ronda medida hace 55 min llega con rec ~55 min después");
 });

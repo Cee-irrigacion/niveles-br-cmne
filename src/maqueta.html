@@ -256,6 +256,8 @@ tr.anul td{text-decoration:line-through;color:var(--txt-3)}
 .fila .vivo{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .fila .vivo:empty{display:none}
 .fila .msj{font-size:.7812rem;padding:6px 9px;border-radius:8px;background:color-mix(in srgb,var(--st-atencion) 16%,transparent)}
+.aviso-hora{margin:8px 0 0;font-size:.8125rem;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--st-atencion) 16%,transparent);color:var(--st-atencion-t);font-weight:600}
+.tarde{color:var(--st-atencion-t);font-weight:600}
 .fila .msj.err{background:color-mix(in srgb,var(--st-critico) 14%,transparent);color:var(--st-critico-t);font-weight:650}
 .fila .extra{grid-column:1/-1;display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;font-size:.8125rem}
 .chk{display:inline-flex;align-items:center;gap:8px;min-height:36px}
@@ -440,6 +442,7 @@ dialog:modal{overscroll-behavior:contain}
           <label class="campo-l" for="r-nombre">Tu nombre (obligatorio)<input id="r-nombre" type="text" autocomplete="name" required enterkeyhint="next" placeholder="Nombre y apellido"></label>
           <label class="campo-l" for="r-hora">Hora de la ronda<input id="r-hora" type="datetime-local"></label>
         </div>
+        <p class="aviso-hora" id="r-hora-aviso" role="status" hidden>Cargá apenas medís: los avisos salen recién cuando la ronda llega a la base.</p>
         <p class="gps" id="r-gps" role="status" hidden></p>
         <div id="filas" style="margin-top:12px"></div>
         <p class="error-form" id="r-error" role="alert" hidden></p>
@@ -554,7 +557,7 @@ function aplicarServidor(r) {
   // Cada texto de novedad empieza por el tipo, igual que en la maqueta.
   const rot = Object.fromEntries(TIPOS.map(x => [x[0], x[1]]));
   S = {
-    mediciones: d.mediciones.map(m => ({ id: m.id, t: m.t, br: m.br, d: Number(m.d), des: m.des, obs: m.obs, por: m.por, origen: m.origen, anulada: m.anulada, motivo: m.motivo, ronda: m.ronda })),
+    mediciones: d.mediciones.map(m => ({ id: m.id, t: m.t, rec: m.rec || null, br: m.br, d: Number(m.d), des: m.des, obs: m.obs, por: m.por, origen: m.origen, anulada: m.anulada, motivo: m.motivo, ronda: m.ronda })),
     novedades: d.novedades.map(x => ({ id: x.id, t: x.t, tipo: x.tipo, br: x.br, caudal: n(x.caudal), rpm: n(x.rpm), vol: n(x.vol),
       txt: x.origen === "historico" ? x.txt : (rot[x.tipo] || "Novedad") + "." + (x.txt ? " " + x.txt : ""), por: x.por, origen: x.origen, anulada: x.anulada })),
     evento: d.evento ? { nombre: d.evento.nombre, inicio: d.evento.inicio, fin: d.evento.fin } : null,
@@ -659,6 +662,9 @@ const ICO_EVENTO = SVG_A + '<path d="M5 21V4h11l-2.5 4L16 12H5"/></svg>';
 const ICO_MARCHA = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z" fill="currentColor"/></svg>';
 const ICO_PARADO = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z" fill="currentColor"/></svg>';
 const ICO_ESPERA = SVG_A + '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>';
+// Minutos entre que se midió y que llegó a la base, si son más de 15 (si no, 0). Lo da base/10_cargada_tarde.sql.
+const minTarde = m => m && m.rec && m.rec - m.t > 15 * 60000 ? Math.round((m.rec - m.t) / 60000) : 0;
+const fRetraso = min => min < 60 ? min + " min" : Math.floor(min / 60) + " h" + (min % 60 ? " " + (min % 60) + " min" : "");
 const pillI = (e, ico, txt) => '<span class="pill e-' + e + '">' + ico + esc(txt) + "</span>";
 
 // Lluvia de las últimas 3 horas en las estaciones de AEMSA (sólo si el recolector está prendido).
@@ -714,7 +720,10 @@ function renderTitular(R, t) {
   // ---- Datos rápidos: edad del dato, hacia dónde va el agua, lluvia, evento
   const hechos = [];
   if (tUlt) {
-    hechos.push({ mal: ahora && enEvento && viejas.length > 0, ico: ICO_RELOJ, txt: "Última medición: " + hd(tUlt) + (ahora ? " · " + fEdad((t - tUlt) / 60000) : "") });
+    // Si la última ronda llegó a la base más de 15 min después de medida, se aclara (08/12/2026).
+    const tardes = conDato.filter(r => r.ultima.t === tUlt).map(r => minTarde(r.ultima)).filter(Boolean);
+    hechos.push({ mal: (ahora && enEvento && viejas.length > 0) || tardes.length > 0, ico: ICO_RELOJ, txt: "Última medición: " + hd(tUlt)
+      + (tardes.length ? " · cargada " + fRetraso(Math.max.apply(null, tardes)) + " después" : "") + (ahora ? " · " + fEdad((t - tUlt) / 60000) : "") });
     if (enEvento && viejas.length && vivos.length) hechos.push({ mal: true, ico: ICO.sindato, txt: "Falta medir: " + lista(viejas.map(nom)) });
   }
   const conTend = enEvento ? vivos.filter(r => r.tend) : [], sube = conTend.filter(r => r.tend === "sube"), baja = conTend.filter(r => r.tend === "baja");
@@ -1070,7 +1079,8 @@ function renderFicha(R, t) {
   const fc = fotosCola();
   const filas = r.serie.slice().reverse().slice(0, 12).map(m => {
     const mc = L.margenCm(m.d, b.crit);
-    return "<tr><td>" + fDia(m.t) + " " + fHora(m.t) + '</td><td class="n">' + L.fmtM(m.d) + '</td><td class="n">' + L.fmtM(mc / 100) + "</td><td>" + pill(L.estado(m.d, b.crit, m.des)) + "</td><td>" + esc(m.por) + (m.obs ? " · " + esc(m.obs) : "") + extrasMed(m, fc) + "</td></tr>";
+    const tarde = minTarde(m);
+    return "<tr><td>" + fDia(m.t) + " " + fHora(m.t) + (tarde ? '<br><small class="tarde">cargada ' + fRetraso(tarde) + " después</small>" : "") + '</td><td class="n">' + L.fmtM(m.d) + '</td><td class="n">' + L.fmtM(mc / 100) + "</td><td>" + pill(L.estado(m.d, b.crit, m.des)) + "</td><td>" + esc(m.por) + (m.obs ? " · " + esc(m.obs) : "") + extrasMed(m, fc) + "</td></tr>";
   }).join("");
   $("#ficha").innerHTML =
     '<div class="ficha-cab"><div><h2>BR ' + b.br + " · " + esc(b.ubic || "") + "</h2><p>Boca " + b.mslink + " · progresiva " + fNum(b.prog) + " m · Plan " + b.plan + "</p></div>" + pillVisible(r) + "</div>" +
@@ -1565,9 +1575,12 @@ const gpsVigente = () => gps && Date.now() - gps.t < 10 * 60000 ? { lat: +gps.la
 // pestaña, salía a medir y guardaba una hora después, la ronda quedaba con la hora vieja. Ahora, mientras nadie la
 // cambie a mano, la hora es la del momento de guardar y el campo se va poniendo al día solo.
 let rHoraManual = false;
-function ponerHoraRonda() { rHoraManual = false; $("#r-hora").value = aInput(Date.now()); }
+function ponerHoraRonda() { rHoraManual = false; $("#r-hora").value = aInput(Date.now()); $("#r-hora-aviso").hidden = true; }
 function horaRonda() { return (rHoraManual && deInput($("#r-hora").value)) || Date.now(); }
-$("#r-hora").addEventListener("input", () => { rHoraManual = true; });
+// Hora puesta a mano de más de 20 min atrás: se recuerda que los avisos salen recién cuando la ronda llega (08/12/2026).
+const avisoHoraVieja = () => { $("#r-hora-aviso").hidden = !(rHoraManual && Date.now() - horaRonda() > 20 * 60000); };
+$("#r-hora").addEventListener("input", () => { rHoraManual = true; avisoHoraVieja(); });
+$("#r-hora").addEventListener("change", avisoHoraVieja);
 const refrescarHoraRonda = () => { if (!rHoraManual && est.vista === "cargar" && $("#c-listo").hidden) $("#r-hora").value = aInput(Date.now()); };
 setInterval(refrescarHoraRonda, 20000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refrescarHoraRonda(); });
