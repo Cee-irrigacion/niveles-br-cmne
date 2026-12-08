@@ -1561,7 +1561,16 @@ function ubicacionAlEntrar() {
   navigator.permissions.query({ name: "geolocation" }).then(p => { if (p.state === "granted") pedirUbicacion(); else explicar(); }, explicar);
 }
 const gpsVigente = () => gps && Date.now() - gps.t < 10 * 60000 ? { lat: +gps.lat.toFixed(6), lon: +gps.lon.toFixed(6), precision: gps.precision } : null;
-function horaRonda() { return deInput($("#r-hora").value) ?? Date.now(); }
+// Hora de la ronda (08/12/2026): el campo se completaba al abrir «Cargar» y no cambiaba más. Si el técnico abría la
+// pestaña, salía a medir y guardaba una hora después, la ronda quedaba con la hora vieja. Ahora, mientras nadie la
+// cambie a mano, la hora es la del momento de guardar y el campo se va poniendo al día solo.
+let rHoraManual = false;
+function ponerHoraRonda() { rHoraManual = false; $("#r-hora").value = aInput(Date.now()); }
+function horaRonda() { return (rHoraManual && deInput($("#r-hora").value)) || Date.now(); }
+$("#r-hora").addEventListener("input", () => { rHoraManual = true; });
+const refrescarHoraRonda = () => { if (!rHoraManual && est.vista === "cargar" && $("#c-listo").hidden) $("#r-hora").value = aInput(Date.now()); };
+setInterval(refrescarHoraRonda, 20000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refrescarHoraRonda(); });
 function actualizarAntes() {
   const t = horaRonda();
   MON.forEach(b => { const p = previa(b.br, t); $("#an-" + b.br).textContent = p ? "Antes: " + L.fmtM(p.d) + " m · " + fDiaHora(p.t) + " · crítico " + L.fmtM(b.crit) + " m" : "Sin medición anterior · crítico " + L.fmtM(b.crit) + " m"; revisar(b); });
@@ -1618,7 +1627,7 @@ $("#c-listo").addEventListener("click", ev => {
 let fotosParaCompartir = [];
 function volverACargar() {
   $("#c-listo").hidden = true; $("#c-ronda").hidden = false; $("#c-nov").hidden = false; $("#c-pegar").hidden = !verPegar();
-  $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = ""; renderFilas(); renderMias(); renderAcciones();
+  ponerHoraRonda(); $("#n-hora").value = ""; renderFilas(); renderMias(); renderAcciones();
 }
 
 $("#f-ronda").addEventListener("submit", ev => {
@@ -1985,7 +1994,7 @@ $("#borrar-pruebas").addEventListener("click", ev => {
 });
 
 function iniciarCargar() {
-  $("#r-nombre").value = (REAL ? nombreSesion() : propias.nombre) || ""; $("#r-hora").value = aInput(Date.now()); $("#n-hora").value = "";
+  $("#r-nombre").value = (REAL ? nombreSesion() : propias.nombre) || ""; ponerHoraRonda(); $("#n-hora").value = "";
   renderAcciones(); renderFilas(); renderMias();
 }
 
@@ -1996,7 +2005,7 @@ function irA(v) {
   $("#b-ver").setAttribute("aria-pressed", String(v === "ver")); $("#b-cargar").setAttribute("aria-pressed", String(v === "cargar"));
   // «Registrar mi ubicación» se sacó el 05/12/2026 (pedido del jefe de César: cada BR está en otro lugar y no aporta).
   // El código del GPS queda sin usar: la ronda va sin ubicación (p_gps null) y la base lo acepta.
-  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { $("#r-hora").value = aInput(Date.now()); actualizarAntes(); } renderMias(); renderAcciones(); }
+  if (v === "ver") renderVer(); else { if ($("#c-listo").hidden) { if (!rHoraManual) ponerHoraRonda(); actualizarAntes(); } renderMias(); renderAcciones(); }
   window.scrollTo(0, 0);
 }
 $("#b-ver").addEventListener("click", () => { irA("ver"); recargarSiSePuede(); });
