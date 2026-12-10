@@ -31,7 +31,8 @@ jobs:
     env:
       FUENTE: https://instantaneas.ingenieria-145.workers.dev/
       # Perdriel: la más cercana a Luján, cuya red llega a la colectora por la cabecera.
-      ESTACIONES: '["Las Violetas", "Los Alamos", "Russell", "Isla Chica", "Perdriel"]'
+      # Corralitos (Guaymallén, a ~2 km de las bocas): estación nueva de AEMSA, vista el 10/12/2026; no está en el feed de la DCC.
+      ESTACIONES: '["Corralitos", "Las Violetas", "Los Alamos", "Russell", "Isla Chica", "Perdriel"]'
     steps:
       - uses: actions/checkout@v5
         with:
