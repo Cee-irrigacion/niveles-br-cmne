@@ -425,7 +425,7 @@ dialog:modal{overscroll-behavior:contain}
       <p class="baj" id="lluvia-baj"></p>
       <p class="proy" id="lluvia-clave" hidden></p>
       <div class="tabla" id="lluvia-tabla" tabindex="0" role="region" aria-label="Tabla de lluvia por estación"></div>
-      <p class="fuente">AEMSA y Contingencias Climáticas. Estaciones cercanas, no sobre la colectora.</p>
+      <p class="fuente">AEMSA: lluvia acumulada del día, leída una vez por hora. La intensidad es la que marcaba la estación en esa lectura, no el máximo real. Estaciones cercanas, no sobre la colectora.</p>
     </section>
 
     <section class="card">
@@ -737,7 +737,10 @@ dialog:modal{overscroll-behavior:contain}
      una vez por día) e «int» = intensidad en mm/h. La lluvia del período es la suma de lo
      que fue subiendo el acumulado; si baja, es que se reinició y cuenta desde cero.
      La base es la última lectura anterior a «desde» (si no hay, la primera del período).
-     Devuelve [{est, mm, intMax, tIntMax, tPrimera, ultima}] ordenado por lluvia, mayor primero. */
+     cubre: false si la estación no tiene lecturas hasta más de 2 h después de «desde» (se empezó a guardar
+     después, como Corralitos y Alto Agrelo el 10/12/2026): su lluvia es sólo desde «datosDesde» (10/12/2026).
+     Devuelve [{est, mm, intMax, tIntMax, tPrimera, ultima, cubre, datosDesde}]: primero las que cubren todo el período,
+     cada grupo ordenado por lluvia, mayor primero. */
   function lluviaPeriodo(lecturas, desde, hasta) {
     const porEst = {};
     lecturas.forEach((x) => { if (x.t <= hasta) (porEst[x.est] = porEst[x.est] || []).push(x); });
@@ -747,7 +750,10 @@ dialog:modal{overscroll-behavior:contain}
       const antes = ls.filter((x) => x.t < desde && x.dia != null);
       let prev = antes.length ? Number(antes[antes.length - 1].dia) : null;
       const r = { est, mm: 0, intMax: null, tIntMax: null, tPrimera: null, ultima: null };
-      ls.filter((x) => x.t >= desde).forEach((x) => {
+      const enPeriodo = ls.filter((x) => x.t >= desde);
+      r.datosDesde = antes.length ? null : enPeriodo.length ? enPeriodo[0].t : null;
+      r.cubre = antes.length > 0 || (r.datosDesde != null && r.datosDesde - desde <= 2 * 3600000);
+      enPeriodo.forEach((x) => {
         if (x.int != null && (r.intMax == null || Number(x.int) > r.intMax)) { r.intMax = Number(x.int); r.tIntMax = x.t; }
         if (x.dia != null) {
           const d = Number(x.dia);
@@ -764,7 +770,7 @@ dialog:modal{overscroll-behavior:contain}
       r.mm = Math.round(r.mm * 100) / 100;
       out.push(r);
     });
-    return out.sort((a, b) => b.mm - a.mm || a.est.localeCompare(b.est));
+    return out.sort((a, b) => (b.cubre - a.cubre) || b.mm - a.mm || a.est.localeCompare(b.est));
   }
 
   /* Pronóstico de lluvia de las próximas horas.
@@ -2203,19 +2209,23 @@ function renderLluvia(t) {
   const pos = {}; (LLUVIA.estaciones || []).forEach(e => { if (e.lat != null) pos[e.nombre] = Math.hypot(mx(e.lon) - cx, my(e.lat) - cy); });
   $("#lluvia-baj").textContent = "Lluvia caída " + (ev ? "desde el inicio del evento (" + fDiaHora(desde) + ")" : "en las últimas 24 horas") + " hasta las " + fHora(hasta) + ".";
   // El dato que sirve para anticipar: cuánto tarda la colectora en responder a la lluvia.
+  // 10/12/2026: con fecha (el período puede abarcar varios días) y como «intensidad leída»: se lee una vez por hora.
   const pico = R.filter(r => r.intMax > 0).sort((a, b) => b.intMax - a.intMax)[0];
   const mon = new Set(MON.map(b => b.br)), crit = Object.fromEntries(MON.map(b => [b.br, b.crit]));
   const primerCrit = mediciones().filter(m => !m.anulada && mon.has(m.br) && m.t >= desde && m.t <= hasta && (m.des || L.margenCm(m.d, crit[m.br]) <= 0)).sort((a, b) => a.t - b.t)[0];
   const cl = $("#lluvia-clave");
   if (pico) {
-    let txt = "<b>Pico de lluvia: " + fMm(pico.intMax) + " mm/h en " + esc(pico.est) + " a las " + fHora(pico.tIntMax) + ".</b>";
-    if (primerCrit) { const dm = Math.round((primerCrit.t - pico.tIntMax) / 60000); txt += " Primera boca en crítico: BR " + primerCrit.br + " a las " + fHora(primerCrit.t) + (dm >= 0 ? ", " + fDur(dm) + " después del pico." : ", antes del pico de esta estación."); }
+    let txt = "<b>Mayor intensidad leída: " + fMm(pico.intMax) + " mm/h en " + esc(pico.est) + " el " + fDiaHora(pico.tIntMax) + ".</b>";
+    if (primerCrit) { const dm = Math.round((primerCrit.t - pico.tIntMax) / 60000); txt += " Primera boca en crítico: BR " + primerCrit.br + " el " + fDiaHora(primerCrit.t) + (dm >= 0 ? ", " + fDur(dm) + " después." : ", antes de esa lluvia."); }
     else txt += " Ninguna boca llegó al crítico en este período.";
     cl.innerHTML = txt; cl.hidden = false;
   } else cl.hidden = true;
   const viejo = x => Date.now() - x.t > 40 * 60000 && est.momento === "ahora" && !(ev && ev.fin);
-  $("#lluvia-tabla").innerHTML = '<table><thead><tr><th scope="col">Estación</th><th scope="col" class="n">A la colectora</th><th scope="col" class="n">Lluvia (mm)</th><th scope="col" class="n">Intensidad máx.</th><th scope="col">Última lectura</th></tr></thead><tbody>' +
-    R.map(r => "<tr><td>" + esc(r.est) + '</td><td class="n">' + (pos[r.est] != null ? fDist(pos[r.est]) : "–") + '</td><td class="n"><b>' + fMm(r.mm) + '</b></td><td class="n">' + (r.intMax ? fMm(r.intMax) + " mm/h · " + fHora(r.tIntMax) : "–") +
+  // Una estación que se empezó a guardar después del inicio (Corralitos y Alto Agrelo, 10/12/2026) no muestra 0 mm del período.
+  const mmCelda = r => r.cubre ? "<b>" + fMm(r.mm) + "</b>"
+    : (r.mm > 0 ? "<b>" + fMm(r.mm) + "</b>" : "–") + '<br><small class="lejos-t">sin datos antes del ' + fDiaHora(r.datosDesde) + "</small>";
+  $("#lluvia-tabla").innerHTML = '<table><thead><tr><th scope="col">Estación</th><th scope="col" class="n">A la colectora</th><th scope="col" class="n">Lluvia (mm)</th><th scope="col" class="n">Intensidad leída</th><th scope="col">Última lectura</th></tr></thead><tbody>' +
+    R.map(r => "<tr><td>" + esc(r.est) + '</td><td class="n">' + (pos[r.est] != null ? fDist(pos[r.est]) : "–") + '</td><td class="n">' + mmCelda(r) + '</td><td class="n">' + (r.intMax ? fMm(r.intMax) + " mm/h · " + fDiaHora(r.tIntMax) : "–") +
       "</td><td" + (viejo(r.ultima) ? ' class="lejos-t"' : "") + ">" + fDiaHora(r.ultima.t) + (viejo(r.ultima) ? " (sin datos nuevos)" : "") + "</td></tr>").join("") + "</tbody></table>";
 }
 function seleccionar(br, irAFicha) {

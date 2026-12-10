@@ -215,7 +215,10 @@
      una vez por día) e «int» = intensidad en mm/h. La lluvia del período es la suma de lo
      que fue subiendo el acumulado; si baja, es que se reinició y cuenta desde cero.
      La base es la última lectura anterior a «desde» (si no hay, la primera del período).
-     Devuelve [{est, mm, intMax, tIntMax, tPrimera, ultima}] ordenado por lluvia, mayor primero. */
+     cubre: false si la estación no tiene lecturas hasta más de 2 h después de «desde» (se empezó a guardar
+     después, como Corralitos y Alto Agrelo el 10/12/2026): su lluvia es sólo desde «datosDesde» (10/12/2026).
+     Devuelve [{est, mm, intMax, tIntMax, tPrimera, ultima, cubre, datosDesde}]: primero las que cubren todo el período,
+     cada grupo ordenado por lluvia, mayor primero. */
   function lluviaPeriodo(lecturas, desde, hasta) {
     const porEst = {};
     lecturas.forEach((x) => { if (x.t <= hasta) (porEst[x.est] = porEst[x.est] || []).push(x); });
@@ -225,7 +228,10 @@
       const antes = ls.filter((x) => x.t < desde && x.dia != null);
       let prev = antes.length ? Number(antes[antes.length - 1].dia) : null;
       const r = { est, mm: 0, intMax: null, tIntMax: null, tPrimera: null, ultima: null };
-      ls.filter((x) => x.t >= desde).forEach((x) => {
+      const enPeriodo = ls.filter((x) => x.t >= desde);
+      r.datosDesde = antes.length ? null : enPeriodo.length ? enPeriodo[0].t : null;
+      r.cubre = antes.length > 0 || (r.datosDesde != null && r.datosDesde - desde <= 2 * 3600000);
+      enPeriodo.forEach((x) => {
         if (x.int != null && (r.intMax == null || Number(x.int) > r.intMax)) { r.intMax = Number(x.int); r.tIntMax = x.t; }
         if (x.dia != null) {
           const d = Number(x.dia);
@@ -242,7 +248,7 @@
       r.mm = Math.round(r.mm * 100) / 100;
       out.push(r);
     });
-    return out.sort((a, b) => b.mm - a.mm || a.est.localeCompare(b.est));
+    return out.sort((a, b) => (b.cubre - a.cubre) || b.mm - a.mm || a.est.localeCompare(b.est));
   }
 
   /* Pronóstico de lluvia de las próximas horas.

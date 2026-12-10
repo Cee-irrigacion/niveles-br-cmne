@@ -162,6 +162,15 @@ test("lluvia del período: suma lo que sube el acumulado, aguanta el reinicio di
   assert.equal(r[0].ultima.t, T0 + 60 * MIN);
   assert.deepEqual([r[1].intMax, r[1].tPrimera], [6, null]);
   assert.deepEqual(L.lluviaPeriodo([], T0, T0 + MIN), []);
+  // Las dos cubren el período (la 2 empieza 20 min después: dentro de las 2 h).
+  assert.deepEqual(r.map((x) => x.cubre), [true, true]);
+});
+
+test("lluvia del período: una estación que se empezó a guardar después del inicio no figura con 0 mm de todo el período", () => {
+  const L1 = (min, dia, est) => ({ est, t: T0 + min * MIN, dia, int: 0 });
+  const ls = [L1(-60, 0, "Vieja"), L1(30, 4, "Vieja"), L1(600, 0, "Nueva"), L1(660, 0, "Nueva")];
+  const r = L.lluviaPeriodo(ls, T0, T0 + 900 * MIN);
+  assert.deepEqual(r.map((x) => [x.est, x.mm, x.cubre, x.datosDesde]), [["Vieja", 4, true, null], ["Nueva", 0, false, T0 + 600 * MIN]]);
 });
 
 test("mensajes del grupo: con y sin encabezado de WhatsApp, avisos y lo que no se entiende", () => {
