@@ -1420,16 +1420,18 @@ const fRetraso = min => min < 60 ? min + " min" : Math.floor(min / 60) + " h" + 
 const pillI = (e, ico, txt) => '<span class="pill e-' + e + '">' + ico + esc(txt) + "</span>";
 
 // Lluvia en lenguaje simple (10/12/2026, pedido de César: lo ve gente que no sabe de dónde salen los datos).
-const LUGAR_EST = { "Corralitos": "Guaymallén", "Las Violetas": "Lavalle", "Russell": "Maipú", "Perdriel": "Luján de Cuyo",
-  "Alto Agrelo": "Luján de Cuyo", "Los Alamos": "Maipú", "Los Álamos": "Maipú", "Isla Chica": "Maipú" };
+// Las estaciones que eligió César el 10/12/2026, con su departamento. Sólo éstas se muestran: las que se sacaron
+// (Los Álamos, Isla Chica) tienen lecturas viejas en la base y no tienen que aparecer.
+const LUGAR_EST = { "Corralitos": "Guaymallén", "Las Violetas": "Lavalle", "Russell": "Maipú", "Perdriel": "Luján de Cuyo", "Alto Agrelo": "Luján de Cuyo" };
+const lecturasElegidas = d => ((d && d.lecturas) || []).filter(x => LUGAR_EST[x.est]);
 const conLugar = est => LUGAR_EST[est] ? est + " (" + LUGAR_EST[est] + ")" : est;
 // Intensidad en palabras, con la escala habitual: débil hasta 2 mm/h, moderada hasta 15, fuerte hasta 30, muy fuerte hasta 60.
 const intensidadTxt = i => i <= 2 ? "débil" : i <= 15 ? "moderada" : i <= 30 ? "fuerte" : i <= 60 ? "muy fuerte" : "torrencial";
 
 // Lluvia de las últimas 3 horas en las estaciones de AEMSA (sólo si el recolector está prendido).
 function lluviaAhora(t) {
-  const lec = LLUVIA_AHORA && LLUVIA_AHORA.lecturas;
-  if (!lec || !lec.length) return null;
+  const lec = lecturasElegidas(LLUVIA_AHORA);
+  if (!lec.length) return null;
   const R = L.lluviaPeriodo(lec, t - 3 * 3600000, t);
   if (!R.length) return null;
   const llueve = R.filter(r => t - r.ultima.t < LLUEVE_AHORA_MIN * 60000 && Number(r.ultima.int) > 0).sort((a, b) => Number(b.ultima.int) - Number(a.ultima.int))[0];
@@ -2209,9 +2211,10 @@ function renderModelo(R, t) {
 const LLUEVE_AHORA_MIN = 20;   // un dato de más de 20 min ya no dice si llueve ahora
 function renderLluvia() {
   const caja = $("#c-lluvia");
-  if (est.momento !== "ahora" || !LLUVIA || !LLUVIA.lecturas || !LLUVIA.lecturas.length) { caja.hidden = true; return; }
+  const lec = lecturasElegidas(LLUVIA);
+  if (est.momento !== "ahora" || !lec.length) { caja.hidden = true; return; }
   const hasta = Date.now(), desde = hasta - 24 * 3600000;
-  const R = L.lluviaPeriodo(LLUVIA.lecturas, desde, hasta);
+  const R = L.lluviaPeriodo(lec, desde, hasta);
   if (!R.length) { caja.hidden = true; return; }
   caja.hidden = false;
   // Distancia de cada estación al centro de las bocas monitoreadas.

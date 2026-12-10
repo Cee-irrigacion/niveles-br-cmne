@@ -1,8 +1,8 @@
 # Lluvia en las estaciones de la Dirección de Contingencias Climáticas (DCC, Gobierno de Mendoza):
 # lee una vez por minuto el feed público de la DCC
 # (agrometeo.mendoza.gov.ar/api/todas_instantaneas.json, ofrecido «para consumo externo»)
-# y guarda las cinco estaciones más cercanas a la colectora (herramientas/contingencias.mjs,
-# base/07_contingencias.sql). Son las mismas estaciones que se leen de AEMSA.
+# y guarda las estaciones elegidas (herramientas/contingencias.mjs, base/07_contingencias.sql): desde el 10/12/2026,
+# Las Violetas, Russell y Perdriel, las de la lista de César que también están en la DCC.
 #
 # GitHub larga las tareas programadas con mucho atraso (el 04/12/2026, cada ~60 minutos aunque se
 # pidan cada 10 o 15). Por eso cada corrida lee 60 minutos seguidos y guarda cada 10. Entre una y otra

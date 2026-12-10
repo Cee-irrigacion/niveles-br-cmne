@@ -21,7 +21,8 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITIO = "https://agrometeo.mendoza.gov.ar/api/";
 // Números de estación de la DCC → nombre (el feed a veces trae los acentos rotos).
 // Las mismas cinco que se leen de AEMSA: las más cercanas a la colectora y Perdriel (Luján).
-export const ESTACIONES = { 16: "Las Violetas", 32: "Los Álamos", 14: "Russell", 58: "Isla Chica", 12: "Perdriel" };
+// 10/12/2026: César sacó Los Álamos (32) e Isla Chica (58). Corralitos y Alto Agrelo no están en el feed de la DCC.
+export const ESTACIONES = { 16: "Las Violetas", 14: "Russell", 12: "Perdriel" };
 const AGENTE = { "User-Agent": "niveles-br-cmne (DGI Mendoza)" };
 
 // Feed → registros de las estaciones elegidas.
