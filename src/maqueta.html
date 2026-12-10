@@ -258,6 +258,7 @@ tr.anul td{text-decoration:line-through;color:var(--txt-3)}
 .fila .msj{font-size:.7812rem;padding:6px 9px;border-radius:8px;background:color-mix(in srgb,var(--st-atencion) 16%,transparent)}
 .aviso-hora{margin:8px 0 0;font-size:.8125rem;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--st-atencion) 16%,transparent);color:var(--st-atencion-t);font-weight:600}
 .tarde{color:var(--st-atencion-t);font-weight:600}
+.nota{color:var(--txt-3);font-weight:400}
 .fila .msj.err{background:color-mix(in srgb,var(--st-critico) 14%,transparent);color:var(--st-critico-t);font-weight:650}
 .fila .extra{grid-column:1/-1;display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;font-size:.8125rem}
 .chk{display:inline-flex;align-items:center;gap:8px;min-height:36px}
@@ -405,11 +406,11 @@ dialog:modal{overscroll-behavior:contain}
     </section>
 
     <section class="card" id="c-lluvia" hidden>
-      <h2>Lluvia en estaciones de AEMSA</h2>
+      <h2>¿Cuánto llovió?</h2>
       <p class="baj" id="lluvia-baj"></p>
       <p class="proy" id="lluvia-clave" hidden></p>
-      <div class="tabla" id="lluvia-tabla" tabindex="0" role="region" aria-label="Tabla de lluvia por estación"></div>
-      <p class="fuente">AEMSA: lluvia acumulada del día, leída una vez por hora. La intensidad es la que marcaba la estación en esa lectura, no el máximo real. Estaciones cercanas, no sobre la colectora.</p>
+      <div class="tabla" id="lluvia-tabla" tabindex="0" role="region" aria-label="Lluvia por estación meteorológica"></div>
+      <p class="fuente">1 mm de lluvia es 1 litro de agua por metro cuadrado. Datos de las estaciones meteorológicas de AEMSA, leídos una vez por hora: la lluvia más fuerte es la de ese momento y pudo haber ráfagas más intensas. Las estaciones están cerca de la colectora, no sobre ella: sobre las bocas pudo llover distinto.</p>
     </section>
 
     <section class="card">
@@ -667,6 +668,13 @@ const minTarde = m => m && m.rec && m.rec - m.t > 15 * 60000 ? Math.round((m.rec
 const fRetraso = min => min < 60 ? min + " min" : Math.floor(min / 60) + " h" + (min % 60 ? " " + (min % 60) + " min" : "");
 const pillI = (e, ico, txt) => '<span class="pill e-' + e + '">' + ico + esc(txt) + "</span>";
 
+// Lluvia en lenguaje simple (10/12/2026, pedido de César: lo ve gente que no sabe de dónde salen los datos).
+const LUGAR_EST = { "Corralitos": "Guaymallén", "Las Violetas": "Lavalle", "Russell": "Maipú", "Perdriel": "Luján de Cuyo",
+  "Alto Agrelo": "Luján de Cuyo", "Los Alamos": "Maipú", "Los Álamos": "Maipú", "Isla Chica": "Maipú" };
+const conLugar = est => LUGAR_EST[est] ? est + " (" + LUGAR_EST[est] + ")" : est;
+// Intensidad en palabras, con la escala habitual: débil hasta 2 mm/h, moderada hasta 15, fuerte hasta 30, muy fuerte hasta 60.
+const intensidadTxt = i => i <= 2 ? "débil" : i <= 15 ? "moderada" : i <= 30 ? "fuerte" : i <= 60 ? "muy fuerte" : "torrencial";
+
 // Lluvia de las últimas 3 horas en las estaciones de AEMSA (sólo si el recolector está prendido).
 function lluviaAhora(t) {
   const lec = LLUVIA_AHORA && LLUVIA_AHORA.lecturas;
@@ -674,9 +682,9 @@ function lluviaAhora(t) {
   const R = L.lluviaPeriodo(lec, t - 3 * 3600000, t);
   if (!R.length) return null;
   const llueve = R.filter(r => t - r.ultima.t < 40 * 60000 && Number(r.ultima.int) > 0).sort((a, b) => Number(b.ultima.int) - Number(a.ultima.int))[0];
-  if (llueve) return { mal: true, ico: ICO_LLUVIA, txt: "Llueve: " + fMm(Number(llueve.ultima.int)) + " mm/h en " + llueve.est };
-  if (R[0].mm > 0) return { ico: ICO_LLUVIA, txt: "Llovió " + fMm(R[0].mm) + " mm en 3 h (" + R[0].est + ")" };
-  return { ico: ICO_LLUVIA, txt: "Sin lluvia en AEMSA (últimas 3 h)" };
+  if (llueve) return { mal: true, ico: ICO_LLUVIA, txt: "Está lloviendo en " + conLugar(llueve.est) + ": lluvia " + intensidadTxt(Number(llueve.ultima.int)) };
+  if (R[0].mm > 0) return { ico: ICO_LLUVIA, txt: "Llovió " + fMm(R[0].mm) + " mm en las últimas 3 h en " + conLugar(R[0].est) };
+  return { ico: ICO_LLUVIA, txt: "No llovió en las últimas 3 h en las estaciones cercanas" };
 }
 
 // Anunciador único para lectores de pantalla (el párrafo #anuncio, role="status").
@@ -1454,7 +1462,8 @@ function renderLluvia(t) {
   // Distancia de cada estación al centro de las bocas monitoreadas.
   const cx = MON.reduce((a, b) => a + mx(b.lon), 0) / MON.length, cy = MON.reduce((a, b) => a + my(b.lat), 0) / MON.length;
   const pos = {}; (LLUVIA.estaciones || []).forEach(e => { if (e.lat != null) pos[e.nombre] = Math.hypot(mx(e.lon) - cx, my(e.lat) - cy); });
-  $("#lluvia-baj").textContent = "Lluvia caída " + (ev ? "desde el inicio del evento (" + fDiaHora(desde) + ")" : "en las últimas 24 horas") + " hasta las " + fHora(hasta) + ".";
+  $("#lluvia-baj").textContent = "Lluvia que registraron las estaciones meteorológicas cercanas a la colectora " +
+    (ev ? "desde que empezó el evento (" + fDiaHora(desde) + ")" : "en las últimas 24 horas") + " hasta las " + fHora(hasta) + ".";
   // El dato que sirve para anticipar: cuánto tarda la colectora en responder a la lluvia.
   // 10/12/2026: con fecha (el período puede abarcar varios días) y como «intensidad leída»: se lee una vez por hora.
   const pico = R.filter(r => r.intMax > 0).sort((a, b) => b.intMax - a.intMax)[0];
@@ -1462,18 +1471,20 @@ function renderLluvia(t) {
   const primerCrit = mediciones().filter(m => !m.anulada && mon.has(m.br) && m.t >= desde && m.t <= hasta && (m.des || L.margenCm(m.d, crit[m.br]) <= 0)).sort((a, b) => a.t - b.t)[0];
   const cl = $("#lluvia-clave");
   if (pico) {
-    let txt = "<b>Mayor intensidad leída: " + fMm(pico.intMax) + " mm/h en " + esc(pico.est) + " el " + fDiaHora(pico.tIntMax) + ".</b>";
-    if (primerCrit) { const dm = Math.round((primerCrit.t - pico.tIntMax) / 60000); txt += " Primera boca en crítico: BR " + primerCrit.br + " el " + fDiaHora(primerCrit.t) + (dm >= 0 ? ", " + fDur(dm) + " después." : ", antes de esa lluvia."); }
-    else txt += " Ninguna boca llegó al crítico en este período.";
+    let txt = "<b>La lluvia más fuerte fue en " + esc(conLugar(pico.est)) + " el " + fDiaHora(pico.tIntMax) + ": " + intensidadTxt(pico.intMax) +
+      " (" + fMm(pico.intMax) + " mm por hora en ese momento).</b>";
+    if (primerCrit) { const dm = Math.round((primerCrit.t - pico.tIntMax) / 60000); txt += " La primera boca que llegó al nivel crítico fue la BR " + primerCrit.br + ", el " + fDiaHora(primerCrit.t) + (dm >= 0 ? ", " + fDur(dm) + " después de esa lluvia." : ", antes de esa lluvia."); }
+    else txt += " Ninguna boca llegó al nivel crítico en este tiempo.";
     cl.innerHTML = txt; cl.hidden = false;
   } else cl.hidden = true;
   const viejo = x => Date.now() - x.t > 40 * 60000 && est.momento === "ahora" && !(ev && ev.fin);
   // Una estación que se empezó a guardar después del inicio (Corralitos y Alto Agrelo, 10/12/2026) no muestra 0 mm del período.
-  const mmCelda = r => r.cubre ? "<b>" + fMm(r.mm) + "</b>"
-    : (r.mm > 0 ? "<b>" + fMm(r.mm) + "</b>" : "–") + '<br><small class="lejos-t">sin datos antes del ' + fDiaHora(r.datosDesde) + "</small>";
-  $("#lluvia-tabla").innerHTML = '<table><thead><tr><th scope="col">Estación</th><th scope="col" class="n">A la colectora</th><th scope="col" class="n">Lluvia (mm)</th><th scope="col" class="n">Intensidad leída</th><th scope="col">Última lectura</th></tr></thead><tbody>' +
-    R.map(r => "<tr><td>" + esc(r.est) + '</td><td class="n">' + (pos[r.est] != null ? fDist(pos[r.est]) : "–") + '</td><td class="n">' + mmCelda(r) + '</td><td class="n">' + (r.intMax ? fMm(r.intMax) + " mm/h · " + fDiaHora(r.tIntMax) : "–") +
-      "</td><td" + (viejo(r.ultima) ? ' class="lejos-t"' : "") + ">" + fDiaHora(r.ultima.t) + (viejo(r.ultima) ? " (sin datos nuevos)" : "") + "</td></tr>").join("") + "</tbody></table>";
+  const mmCelda = r => r.cubre ? "<b>" + fMm(r.mm) + " mm</b>"
+    : (r.mm > 0 ? "<b>" + fMm(r.mm) + " mm</b>" : "–") + '<br><small class="nota">se registra desde el ' + fDiaHora(r.datosDesde) + "</small>";
+  const fuerte = r => r.intMax ? intensidadTxt(r.intMax) + '<br><small class="nota">' + fMm(r.intMax) + " mm/h · " + fDiaHora(r.tIntMax) + "</small>" : "no llovió";
+  $("#lluvia-tabla").innerHTML = '<table><thead><tr><th scope="col">Estación</th><th scope="col" class="n">Distancia a las bocas</th><th scope="col" class="n">Lluvia caída</th><th scope="col">Lluvia más fuerte</th><th scope="col">Último dato</th></tr></thead><tbody>' +
+    R.map(r => "<tr><td>" + esc(r.est) + (LUGAR_EST[r.est] ? '<br><small class="nota">' + esc(LUGAR_EST[r.est]) + "</small>" : "") + '</td><td class="n">' + (pos[r.est] != null ? fDist(pos[r.est]) : "–") + '</td><td class="n">' + mmCelda(r) + "</td><td>" + fuerte(r) +
+      "</td><td" + (viejo(r.ultima) ? ' class="lejos-t"' : "") + ">" + fDiaHora(r.ultima.t) + (viejo(r.ultima) ? '<br><small>sin datos nuevos</small>' : "") + "</td></tr>").join("") + "</tbody></table>";
 }
 function seleccionar(br, irAFicha) {
   est.sel = br; const R = resumenes(T()); renderEsquema(R, T()); renderFicha(R, T()); renderMapa(R);
