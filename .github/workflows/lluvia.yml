@@ -33,7 +33,8 @@ jobs:
       # Perdriel: la más cercana a Luján, cuya red llega a la colectora por la cabecera.
       # Corralitos (Guaymallén, a ~2 km de las bocas): estación nueva de AEMSA, vista el 10/12/2026; no está en el feed de la DCC.
       # Alto Agrelo (Luján de Cuyo, ~36 km): pedida por César el 10/12/2026, para la parte de Luján del modelo. Tampoco está en la DCC.
-      ESTACIONES: '["Corralitos", "Las Violetas", "Los Alamos", "Russell", "Isla Chica", "Perdriel", "Alto Agrelo"]'
+      # Lista que eligió César el 10/12/2026 (se sacaron Los Alamos e Isla Chica).
+      ESTACIONES: '["Corralitos", "Las Violetas", "Russell", "Perdriel", "Alto Agrelo"]'
     steps:
       - uses: actions/checkout@v5
         with:
