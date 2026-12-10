@@ -1,4 +1,4 @@
-# Recolector de lluvia: cada 10 minutos lee la lectura actual de las estaciones de
+# Recolector de lluvia: cada 5 minutos lee la lectura actual de las estaciones de
 # AEMSA más cercanas a la Colectora Máxima Noreste y la guarda en la base
 # (función app_cargar_lluvia, base/04_lluvia.sql).
 #
@@ -13,22 +13,33 @@
 #
 # Si AEMSA da otra dirección o un acceso propio, se cambia FUENTE (y, si hace falta,
 # el filtro de jq). La lista de estaciones va en ESTACIONES, con el nombre exacto.
+#
+# Lluvia «ahora» (10/12/2026, pedido de César): GitHub larga las tareas cada ~60 min aunque se pidan cada 10, y una
+# lectura por hora no sirve para saber si está lloviendo. Cada corrida lee AEMSA cada 5 minutos durante una hora
+# (AEMSA actualiza sus estaciones cada 2 min). La base no repite una lectura con la misma hora. Si alguna corrida
+# espera y queda reemplazada por una más nueva, figura como «cancelled»: es normal.
 name: Lluvia de AEMSA
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: lluvia-aemsa
+  cancel-in-progress: false
+
 jobs:
   lluvia:
     if: vars.AEMSA_AUTORIZADO == 'si'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 64
     env:
+      VUELTAS: 12
+      CADA_SEG: 300
       FUENTE: https://instantaneas.ingenieria-145.workers.dev/
       # Perdriel: la más cercana a Luján, cuya red llega a la colectora por la cabecera.
       # Corralitos (Guaymallén, a ~2 km de las bocas): estación nueva de AEMSA, vista el 10/12/2026; no está en el feed de la DCC.
@@ -48,13 +59,20 @@ jobs:
           if [ -z "$CLAVE" ]; then echo "::error::Falta el secret CLAVE_SENSOR_LLUVIA."; exit 1; fi
           URL=$(jq -r .url conexion.json)
           PUBLICA=$(jq -r .clavePublica conexion.json)
-          curl -sf --max-time 30 -A "niveles-br-cmne (DGI Mendoza)" "$FUENTE" -o aemsa.json
-          jq --argjson est "$ESTACIONES" '[.data[] | select(.["Estación"] as $n | $est | index($n))
-              | {"Estación", "Leído", "Acumulado Dia", "Intensidad Lluvia (mm/h)", "Coordenadas"}]' aemsa.json > lecturas.json
-          echo "Lecturas elegidas: $(jq length lecturas.json) de $(jq '.data | length' aemsa.json)"
-          jq -n --arg c "$CLAVE" --slurpfile l lecturas.json '{p_clave: $c, p_lecturas: $l[0]}' > cuerpo.json
-          codigo=$(curl -s -o respuesta.txt -w "%{http_code}" -X POST "$URL/rest/v1/rpc/app_cargar_lluvia" \
-            -H "apikey: $PUBLICA" -H "Content-Type: application/json" --data @cuerpo.json)
-          echo "Base: HTTP $codigo · $(cat respuesta.txt)"
-          rm -f cuerpo.json
-          [ "$codigo" = "200" ]
+          bien=0
+          for vuelta in $(seq 1 "$VUELTAS"); do
+            [ "$vuelta" -gt 1 ] && sleep "$CADA_SEG"
+            if ! curl -sf --max-time 30 -A "niveles-br-cmne (DGI Mendoza)" "$FUENTE" -o aemsa.json; then
+              echo "::warning::Vuelta $vuelta: AEMSA no respondió."; continue
+            fi
+            jq --argjson est "$ESTACIONES" '[.data[] | select(.["Estación"] as $n | $est | index($n))
+                | {"Estación", "Leído", "Acumulado Dia", "Intensidad Lluvia (mm/h)", "Coordenadas"}]' aemsa.json > lecturas.json \
+              || { echo "::warning::Vuelta $vuelta: AEMSA devolvió algo que no se pudo leer."; continue; }
+            jq -n --arg c "$CLAVE" --slurpfile l lecturas.json '{p_clave: $c, p_lecturas: $l[0]}' > cuerpo.json
+            codigo=$(curl -s --max-time 30 -o respuesta.txt -w "%{http_code}" -X POST "$URL/rest/v1/rpc/app_cargar_lluvia" \
+              -H "apikey: $PUBLICA" -H "Content-Type: application/json" --data @cuerpo.json)
+            rm -f cuerpo.json
+            echo "Vuelta $vuelta · lecturas elegidas: $(jq length lecturas.json) de $(jq '.data | length' aemsa.json) · base: HTTP $codigo · $(cat respuesta.txt)"
+            if [ "$codigo" = "200" ]; then bien=$((bien + 1)); else echo "::warning::Vuelta $vuelta: la base respondió $codigo."; fi
+          done
+          [ "$bien" -gt 0 ]

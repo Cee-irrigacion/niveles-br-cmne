@@ -88,14 +88,12 @@
         try { datos.extras = await rpc("app_fotos", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.extras = null; }
         // Lluvia de AEMSA (base/04_lluvia.sql): igual, opcional.
-        try { datos.lluvia = await rpc("app_lluvia", { p_clave: s.clave }); }
+        // Siempre las últimas 24 h (César, 10/12/2026: antes, desde el inicio del evento). Sirve también para el tablero
+        // (últimas 3 h y «llueve ahora»): una sola consulta.
+        const h = ahora();
+        try { datos.lluvia = await rpc("app_lluvia", { p_clave: s.clave, p_desde: new Date(h - 25 * 3600000).toISOString(), p_hasta: new Date(h).toISOString() }); }
         catch (e) { if (e.red) throw e; datos.lluvia = null; }
-        // Y la de las últimas 3 horas, para el tablero de situación (aunque no haya evento abierto).
-        if (datos.lluvia) {
-          const h = ahora();
-          try { datos.lluviaAhora = await rpc("app_lluvia", { p_clave: s.clave, p_desde: new Date(h - 3 * 3600000).toISOString(), p_hasta: new Date(h).toISOString() }); }
-          catch (e) { if (e.red) throw e; datos.lluviaAhora = null; }
-        } else datos.lluviaAhora = null;
+        datos.lluviaAhora = datos.lluvia;
         // Pronóstico de lluvia de Open-Meteo (base/05_pronostico.sql): opcional.
         try { datos.pronostico = await rpc("app_pronostico", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.pronostico = null; }

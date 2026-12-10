@@ -426,7 +426,7 @@ dialog:modal{overscroll-behavior:contain}
       <p class="baj" id="lluvia-baj"></p>
       <p class="proy" id="lluvia-clave" hidden></p>
       <div class="tabla" id="lluvia-tabla" tabindex="0" role="region" aria-label="Lluvia por estación meteorológica"></div>
-      <p class="fuente">1 mm de lluvia es 1 litro de agua por metro cuadrado. Datos de las estaciones meteorológicas de AEMSA, leídos una vez por hora: la lluvia más fuerte es la de ese momento y pudo haber ráfagas más intensas. Las estaciones están cerca de la colectora, no sobre ella: sobre las bocas pudo llover distinto.</p>
+      <p class="fuente">1 mm de lluvia es 1 litro de agua por metro cuadrado. Datos de las estaciones meteorológicas de AEMSA, leídos cada 5 minutos: la lluvia más fuerte es la de esas lecturas y pudo haber ráfagas más intensas entre una y otra. Las estaciones están cerca de la colectora, no sobre ella: sobre las bocas pudo llover distinto.</p>
     </section>
 
     <section class="card">
@@ -1150,14 +1150,12 @@ dialog:modal{overscroll-behavior:contain}
         try { datos.extras = await rpc("app_fotos", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.extras = null; }
         // Lluvia de AEMSA (base/04_lluvia.sql): igual, opcional.
-        try { datos.lluvia = await rpc("app_lluvia", { p_clave: s.clave }); }
+        // Siempre las últimas 24 h (César, 10/12/2026: antes, desde el inicio del evento). Sirve también para el tablero
+        // (últimas 3 h y «llueve ahora»): una sola consulta.
+        const h = ahora();
+        try { datos.lluvia = await rpc("app_lluvia", { p_clave: s.clave, p_desde: new Date(h - 25 * 3600000).toISOString(), p_hasta: new Date(h).toISOString() }); }
         catch (e) { if (e.red) throw e; datos.lluvia = null; }
-        // Y la de las últimas 3 horas, para el tablero de situación (aunque no haya evento abierto).
-        if (datos.lluvia) {
-          const h = ahora();
-          try { datos.lluviaAhora = await rpc("app_lluvia", { p_clave: s.clave, p_desde: new Date(h - 3 * 3600000).toISOString(), p_hasta: new Date(h).toISOString() }); }
-          catch (e) { if (e.red) throw e; datos.lluviaAhora = null; }
-        } else datos.lluviaAhora = null;
+        datos.lluviaAhora = datos.lluvia;
         // Pronóstico de lluvia de Open-Meteo (base/05_pronostico.sql): opcional.
         try { datos.pronostico = await rpc("app_pronostico", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.pronostico = null; }
@@ -1434,7 +1432,7 @@ function lluviaAhora(t) {
   if (!lec || !lec.length) return null;
   const R = L.lluviaPeriodo(lec, t - 3 * 3600000, t);
   if (!R.length) return null;
-  const llueve = R.filter(r => t - r.ultima.t < 40 * 60000 && Number(r.ultima.int) > 0).sort((a, b) => Number(b.ultima.int) - Number(a.ultima.int))[0];
+  const llueve = R.filter(r => t - r.ultima.t < LLUEVE_AHORA_MIN * 60000 && Number(r.ultima.int) > 0).sort((a, b) => Number(b.ultima.int) - Number(a.ultima.int))[0];
   if (llueve) return { mal: true, ico: ICO_LLUVIA, txt: "Está lloviendo en " + conLugar(llueve.est) + ": lluvia " + intensidadTxt(Number(llueve.ultima.int)) };
   if (R[0].mm > 0) return { ico: ICO_LLUVIA, txt: "Llovió " + fMm(R[0].mm) + " mm en las últimas 3 h en " + conLugar(R[0].est) };
   return { ico: ICO_LLUVIA, txt: "No llovió en las últimas 3 h en las estaciones cercanas" };
@@ -2094,7 +2092,7 @@ $("#bajar-planilla").addEventListener("click", ev => {
 function renderVer() {
   const t = T(), R = resumenes(t);
   if (est.sel == null) est.sel = R.slice().sort((a, b) => L.GRAVEDAD[b.estado] - L.GRAVEDAD[a.estado] || (a.margenCm ?? 1e9) - (b.margenCm ?? 1e9))[0].boca.br;
-  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderPronostico(t); renderModelo(R, t); renderLluvia(t); renderNovedades(t); renderPlanilla();
+  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderPronostico(t); renderModelo(R, t); renderLluvia(); renderNovedades(t); renderPlanilla();
 }
 
 /* ---------- Lluvia de AEMSA en el evento (sólo si la base tiene lecturas) ---------- */
@@ -2205,20 +2203,22 @@ function renderModelo(R, t) {
   $("#mod-fuente").textContent = "Modelo SWMM de la cuenca con embanque (versión " + pm.version + "). Conjuntos de Open-Meteo (CC BY 4.0): " +
     pm.modelos.map(m => m.nombre.replace(/_.*/, "").toUpperCase() + " " + m.miembros).join(", ") + ", " + fHora(pm.corrida) + " del " + fDia(pm.corrida) + ".";
 }
-function renderLluvia(t) {
+// Lluvia en las estaciones cercanas (10/12/2026, César): siempre las últimas 24 horas hasta ahora (no desde el inicio
+// del evento) y «Llueve ahora» con el último dato de cada estación (se lee cada 5 min). Es sobre el presente: en el
+// repaso de un momento pasado no se muestra.
+const LLUEVE_AHORA_MIN = 20;   // un dato de más de 20 min ya no dice si llueve ahora
+function renderLluvia() {
   const caja = $("#c-lluvia");
-  if (!LLUVIA || !LLUVIA.lecturas || !LLUVIA.lecturas.length) { caja.hidden = true; return; }
-  const ev = S.evento, desde = ev ? ev.inicio : t - 24 * 3600000, hasta = ev && ev.fin ? Math.min(t, ev.fin + 3 * 3600000) : t;
+  if (est.momento !== "ahora" || !LLUVIA || !LLUVIA.lecturas || !LLUVIA.lecturas.length) { caja.hidden = true; return; }
+  const hasta = Date.now(), desde = hasta - 24 * 3600000;
   const R = L.lluviaPeriodo(LLUVIA.lecturas, desde, hasta);
   if (!R.length) { caja.hidden = true; return; }
   caja.hidden = false;
   // Distancia de cada estación al centro de las bocas monitoreadas.
   const cx = MON.reduce((a, b) => a + mx(b.lon), 0) / MON.length, cy = MON.reduce((a, b) => a + my(b.lat), 0) / MON.length;
   const pos = {}; (LLUVIA.estaciones || []).forEach(e => { if (e.lat != null) pos[e.nombre] = Math.hypot(mx(e.lon) - cx, my(e.lat) - cy); });
-  $("#lluvia-baj").textContent = "Lluvia que registraron las estaciones meteorológicas cercanas a la colectora " +
-    (ev ? "desde que empezó el evento (" + fDiaHora(desde) + ")" : "en las últimas 24 horas") + " hasta las " + fHora(hasta) + ".";
-  // El dato que sirve para anticipar: cuánto tarda la colectora en responder a la lluvia.
-  // 10/12/2026: con fecha (el período puede abarcar varios días) y como «intensidad leída»: se lee una vez por hora.
+  $("#lluvia-baj").textContent = "Lluvia que registraron en las últimas 24 horas las estaciones meteorológicas cercanas a la colectora, y si está lloviendo ahora.";
+  // Lo que sirve para anticipar: la lluvia más fuerte de las 24 h y cuándo llegó al crítico la primera boca.
   const pico = R.filter(r => r.intMax > 0).sort((a, b) => b.intMax - a.intMax)[0];
   const mon = new Set(MON.map(b => b.br)), crit = Object.fromEntries(MON.map(b => [b.br, b.crit]));
   const primerCrit = mediciones().filter(m => !m.anulada && mon.has(m.br) && m.t >= desde && m.t <= hasta && (m.des || L.margenCm(m.d, crit[m.br]) <= 0)).sort((a, b) => a.t - b.t)[0];
@@ -2227,17 +2227,21 @@ function renderLluvia(t) {
     let txt = "<b>La lluvia más fuerte fue en " + esc(conLugar(pico.est)) + " el " + fDiaHora(pico.tIntMax) + ": " + intensidadTxt(pico.intMax) +
       " (" + fMm(pico.intMax) + " mm por hora en ese momento).</b>";
     if (primerCrit) { const dm = Math.round((primerCrit.t - pico.tIntMax) / 60000); txt += " La primera boca que llegó al nivel crítico fue la BR " + primerCrit.br + ", el " + fDiaHora(primerCrit.t) + (dm >= 0 ? ", " + fDur(dm) + " después de esa lluvia." : ", antes de esa lluvia."); }
-    else txt += " Ninguna boca llegó al nivel crítico en este tiempo.";
     cl.innerHTML = txt; cl.hidden = false;
-  } else cl.hidden = true;
-  const viejo = x => Date.now() - x.t > 40 * 60000 && est.momento === "ahora" && !(ev && ev.fin);
-  // Una estación que se empezó a guardar después del inicio (Corralitos y Alto Agrelo, 10/12/2026) no muestra 0 mm del período.
+  } else { cl.innerHTML = "<b>No llovió en las últimas 24 horas en estas estaciones.</b>"; cl.hidden = false; }
+  // Llueve ahora: el último dato de la estación, si tiene menos de 20 min.
+  const ahoraCelda = r => {
+    const edad = Math.round((hasta - r.ultima.t) / 60000), i = Number(r.ultima.int);
+    if (edad > LLUEVE_AHORA_MIN) return '<span class="lejos-t">sin dato reciente</span><br><small class="nota">último: ' + fDiaHora(r.ultima.t) + "</small>";
+    return (i > 0 ? "<b>sí, " + intensidadTxt(i) + "</b><br><small class=\"nota\">" + fMm(i) + " mm/h · " : "no<br><small class=\"nota\">") + "dato de las " + fHora(r.ultima.t) + "</small>";
+  };
+  // Sin lecturas desde el principio de las 24 h (estación nueva o que dejó de mandar datos): no muestra 0 mm de 24 h.
   const mmCelda = r => r.cubre ? "<b>" + fMm(r.mm) + " mm</b>"
-    : (r.mm > 0 ? "<b>" + fMm(r.mm) + " mm</b>" : "–") + '<br><small class="nota">se registra desde el ' + fDiaHora(r.datosDesde) + "</small>";
+    : (r.mm > 0 ? "<b>" + fMm(r.mm) + " mm</b>" : "–") + '<br><small class="nota">con datos desde el ' + fDiaHora(r.datosDesde) + "</small>";
   const fuerte = r => r.intMax ? intensidadTxt(r.intMax) + '<br><small class="nota">' + fMm(r.intMax) + " mm/h · " + fDiaHora(r.tIntMax) + "</small>" : "no llovió";
-  $("#lluvia-tabla").innerHTML = '<table><thead><tr><th scope="col">Estación</th><th scope="col" class="n">Distancia a las bocas</th><th scope="col" class="n">Lluvia caída</th><th scope="col">Lluvia más fuerte</th><th scope="col">Último dato</th></tr></thead><tbody>' +
-    R.map(r => "<tr><td>" + esc(r.est) + (LUGAR_EST[r.est] ? '<br><small class="nota">' + esc(LUGAR_EST[r.est]) + "</small>" : "") + '</td><td class="n">' + (pos[r.est] != null ? fDist(pos[r.est]) : "–") + '</td><td class="n">' + mmCelda(r) + "</td><td>" + fuerte(r) +
-      "</td><td" + (viejo(r.ultima) ? ' class="lejos-t"' : "") + ">" + fDiaHora(r.ultima.t) + (viejo(r.ultima) ? '<br><small>sin datos nuevos</small>' : "") + "</td></tr>").join("") + "</tbody></table>";
+  $("#lluvia-tabla").innerHTML = '<table><thead><tr><th scope="col">Estación</th><th scope="col" class="n">Distancia a las bocas</th><th scope="col">Llueve ahora</th><th scope="col" class="n">Lluvia en 24 h</th><th scope="col">Lluvia más fuerte (24 h)</th></tr></thead><tbody>' +
+    R.map(r => "<tr><td>" + esc(r.est) + (LUGAR_EST[r.est] ? '<br><small class="nota">' + esc(LUGAR_EST[r.est]) + "</small>" : "") + '</td><td class="n">' + (pos[r.est] != null ? fDist(pos[r.est]) : "–") +
+      "</td><td>" + ahoraCelda(r) + '</td><td class="n">' + mmCelda(r) + "</td><td>" + fuerte(r) + "</td></tr>").join("") + "</tbody></table>";
 }
 function seleccionar(br, irAFicha) {
   est.sel = br; const R = resumenes(T()); renderEsquema(R, T()); renderFicha(R, T()); renderMapa(R);
