@@ -446,6 +446,30 @@
     return { t: of.t, fuente: of.fuente, dias, aviso: av ? { cuando: av.cuando, alerta: av.alerta, lluvia: av.lluvia } : null };
   }
 
+  // Alertas de tormenta y viento de AEMSA (base/11_alertas_aemsa.sql; pedido del 05/12/2026, hecho el 12/12).
+  // Toca la zona de la colectora si los departamentos afectados incluyen alguno del Gran Mendoza por donde pasa la red
+  // (Capital, Godoy Cruz, Guaymallén, Las Heras, Luján de Cuyo, Maipú) o si la frase de la alerta nombra el Gran Mendoza,
+  // el norte, toda la provincia o alguno de esos departamentos. «Alerta Amarilla por tormentas en el este y sur provincial» no.
+  const AL_DEPTOS = ["capital", "godoy cruz", "guaymallen", "las heras", "lujan de cuyo", "maipu"];
+  const AL_ZONA = /gran mendoza|toda la provincia|oasis[^.]{0,30}\bnorte\b|norte provincial|zona norte|capital|godoy cruz|guaymall|las heras|luj[aá]n|maip[uú]/i;
+  const sinTildes = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  function alertaAemsa(al, ahora) {
+    if (!al || !Array.isArray(al.dias) || !al.dias.length) return null;
+    const hoy = new Date(ahora - 3 * 3600000).toISOString().slice(0, 10);
+    const dias = al.dias.map((d) => {
+      const texto = String(d.texto || "");
+      const frase = (texto.match(/alerta\s+(amarilla|naranja|roja)\b[^.]*\.?/i) || [""])[0].trim();
+      const zona = (frase.match(/\ben\s+([^.:]+)/i) || [null, ""])[1].trim();
+      const mm = texto.match(/entre\s+(\d+)\s+y\s+(\d+)\s*mm/i);
+      const areas = Array.isArray(d.areas) ? d.areas : [];
+      const afecta = !!d.nivel && (areas.some((a) => AL_DEPTOS.includes(sinTildes(a))) || AL_ZONA.test(zona));
+      const por = (frase.match(/\bpor\s+([^.:]+?)\s+en\b/i) || [null, ""])[1].trim();
+      return { fecha: d.fecha, hoy: d.fecha === hoy, nivel: d.nivel || null, afecta, frase, zona, por, texto,
+        mm: mm ? [Number(mm[1]), Number(mm[2])] : null, areas, tormentas: d.tormentas || null, vientos: d.vientos || null };
+    }).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return { t: al.t, dias, hoy: dias.find((d) => d.hoy) || null };
+  }
+
   function mendozaMs(p) {
     return Date.UTC(p.anio, p.mes - 1, p.dia, p.hora, p.min) + 3 * 3600000;
   }
@@ -531,7 +555,7 @@
     return "﻿" + [columnas].concat(filas).map((f) => f.map(campo).join(";")).join("\r\n") + "\r\n";
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, pronosticoOficial, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes, csv };
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, pronosticoOficial, alertaAemsa, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes, csv };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

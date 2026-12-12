@@ -275,6 +275,14 @@ tr.anul td{text-decoration:line-through;color:var(--txt-3)}
 .aviso-hora{margin:8px 0 0;font-size:.8125rem;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--st-atencion) 16%,transparent);color:var(--st-atencion-t);font-weight:600}
 .tarde{color:var(--st-atencion-t);font-weight:600}
 .nota{color:var(--txt-3);font-weight:400}
+.alertas{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+.alertas details{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.alertas summary{cursor:pointer;line-height:1.5}
+.alertas details p{margin:8px 0 0;line-height:1.4}
+.al{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:700;font-size:.8125rem;margin-right:6px}
+.al-amarilla{background:#F2C14E;color:#3B2A00}.al-naranja{background:#E8833A;color:#2B1400}.al-roja{background:#CE3B3B;color:#fff}
+.al-sin{border:1px solid var(--line);color:var(--txt-2)}
+.al-zona{font-weight:650}
 .fila .msj.err{background:color-mix(in srgb,var(--st-critico) 14%,transparent);color:var(--st-critico-t);font-weight:650}
 .fila .extra{grid-column:1/-1;display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;font-size:.8125rem}
 .chk{display:inline-flex;align-items:center;gap:8px;min-height:36px}
@@ -427,6 +435,13 @@ dialog:modal{overscroll-behavior:contain}
       <p class="proy" id="lluvia-clave" hidden></p>
       <div class="tabla" id="lluvia-tabla" tabindex="0" role="region" aria-label="Lluvia por estación meteorológica"></div>
       <p class="fuente">1 mm de lluvia es 1 litro de agua por metro cuadrado. Datos de las estaciones meteorológicas de AEMSA, leídos cada 5 minutos: la lluvia más fuerte es la de esas lecturas y pudo haber ráfagas más intensas entre una y otra. Las estaciones están cerca de la colectora, no sobre ella: sobre las bocas pudo llover distinto.</p>
+    </section>
+
+    <section class="card" id="c-alertas" hidden>
+      <h2>Alertas de tormenta y viento</h2>
+      <p class="baj">Lo que avisa cada mañana AEMSA, el servicio meteorológico de Mendoza, para toda la provincia. Últimos 7 días; se marca cuándo la alerta incluye la zona de la colectora (Gran Mendoza).</p>
+      <ul class="alertas" id="alertas-lista"></ul>
+      <p class="fuente">Fuente: aemsa.com.ar, alertas de tormenta y viento. Los niveles de AEMSA, de menor a mayor: amarilla, naranja y roja. Tocá un día para leer el texto completo del meteorólogo.</p>
     </section>
 
     <section class="card">
@@ -969,6 +984,30 @@ dialog:modal{overscroll-behavior:contain}
     return { t: of.t, fuente: of.fuente, dias, aviso: av ? { cuando: av.cuando, alerta: av.alerta, lluvia: av.lluvia } : null };
   }
 
+  // Alertas de tormenta y viento de AEMSA (base/11_alertas_aemsa.sql; pedido del 05/12/2026, hecho el 12/12).
+  // Toca la zona de la colectora si los departamentos afectados incluyen alguno del Gran Mendoza por donde pasa la red
+  // (Capital, Godoy Cruz, Guaymallén, Las Heras, Luján de Cuyo, Maipú) o si la frase de la alerta nombra el Gran Mendoza,
+  // el norte, toda la provincia o alguno de esos departamentos. «Alerta Amarilla por tormentas en el este y sur provincial» no.
+  const AL_DEPTOS = ["capital", "godoy cruz", "guaymallen", "las heras", "lujan de cuyo", "maipu"];
+  const AL_ZONA = /gran mendoza|toda la provincia|oasis[^.]{0,30}\bnorte\b|norte provincial|zona norte|capital|godoy cruz|guaymall|las heras|luj[aá]n|maip[uú]/i;
+  const sinTildes = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  function alertaAemsa(al, ahora) {
+    if (!al || !Array.isArray(al.dias) || !al.dias.length) return null;
+    const hoy = new Date(ahora - 3 * 3600000).toISOString().slice(0, 10);
+    const dias = al.dias.map((d) => {
+      const texto = String(d.texto || "");
+      const frase = (texto.match(/alerta\s+(amarilla|naranja|roja)\b[^.]*\.?/i) || [""])[0].trim();
+      const zona = (frase.match(/\ben\s+([^.:]+)/i) || [null, ""])[1].trim();
+      const mm = texto.match(/entre\s+(\d+)\s+y\s+(\d+)\s*mm/i);
+      const areas = Array.isArray(d.areas) ? d.areas : [];
+      const afecta = !!d.nivel && (areas.some((a) => AL_DEPTOS.includes(sinTildes(a))) || AL_ZONA.test(zona));
+      const por = (frase.match(/\bpor\s+([^.:]+?)\s+en\b/i) || [null, ""])[1].trim();
+      return { fecha: d.fecha, hoy: d.fecha === hoy, nivel: d.nivel || null, afecta, frase, zona, por, texto,
+        mm: mm ? [Number(mm[1]), Number(mm[2])] : null, areas, tormentas: d.tormentas || null, vientos: d.vientos || null };
+    }).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return { t: al.t, dias, hoy: dias.find((d) => d.hoy) || null };
+  }
+
   function mendozaMs(p) {
     return Date.UTC(p.anio, p.mes - 1, p.dia, p.hora, p.min) + 3 * 3600000;
   }
@@ -1054,7 +1093,7 @@ dialog:modal{overscroll-behavior:contain}
     return "﻿" + [columnas].concat(filas).map((f) => f.map(campo).join(";")).join("\r\n") + "\r\n";
   }
 
-  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, pronosticoOficial, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes, csv };
+  const api = { CONFIG, ROTULO, GRAVEDAD, parseNumero, fmtM, margenCm, delta, estado, serie, velocidad, tendencia, minutosAlCritico, resumenBoca, estadoPlanes, recuperacion, lluviaPeriodo, pronostico, pronosticoOficial, alertaAemsa, prediccionBocas, nivelLluvia, validar, mensajeRonda, mendozaMs, leerMensajes, csv };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -1156,6 +1195,9 @@ dialog:modal{overscroll-behavior:contain}
         try { datos.lluvia = await rpc("app_lluvia", { p_clave: s.clave, p_desde: new Date(h - 25 * 3600000).toISOString(), p_hasta: new Date(h).toISOString() }); }
         catch (e) { if (e.red) throw e; datos.lluvia = null; }
         datos.lluviaAhora = datos.lluvia;
+        // Alertas de tormenta y viento de AEMSA (base/11_alertas_aemsa.sql): opcional.
+        try { datos.alertas = await rpc("app_alertas_aemsa", { p_clave: s.clave }); }
+        catch (e) { if (e.red) throw e; datos.alertas = null; }
         // Pronóstico de lluvia de Open-Meteo (base/05_pronostico.sql): opcional.
         try { datos.pronostico = await rpc("app_pronostico", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.pronostico = null; }
@@ -1319,11 +1361,11 @@ function aplicarServidor(r) {
   FOTO_NOV_OK = !!ex.novedad_foto;
   FOTOS = {}; FOTOS_NOV = {};
   (ex.fotos || []).forEach(f => { const o = f.med ? FOTOS : f.nov ? FOTOS_NOV : null, k = f.med || f.nov; if (o) (o[k] = o[k] || []).push(f.id); });
-  LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null; PRONOSTICO = d.pronostico || null; OFICIAL = d.oficial || null;
+  LLUVIA = d.lluvia || null; LLUVIA_AHORA = d.lluviaAhora || null; ALERTAS = d.alertas || null; PRONOSTICO = d.pronostico || null; OFICIAL = d.oficial || null;
   MODELO = r.modelo && r.modelo.tabla && r.modelo.miembros ? r.modelo : null; predCache = null;
   UBIC = {}; (ex.gps || []).forEach(g => { UBIC[g.med] = g; });
 }
-let FOTOS = {}, FOTOS_NOV = {}, FOTO_NOV_OK = false, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, PRONOSTICO = null, OFICIAL = null, MODELO = null, predCache = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
+let FOTOS = {}, FOTOS_NOV = {}, FOTO_NOV_OK = false, UBIC = {}, FOTOS_OK = false, LLUVIA = null, LLUVIA_AHORA = null, ALERTAS = null, PRONOSTICO = null, OFICIAL = null, MODELO = null, predCache = null;  // FOTOS_OK: la base ya tiene la parte de fotos (03_fotos.sql)
 // Fotos que todavía están en la cola del celular, por cliente_id de la medición.
 function fotosCola() { const o = {}; if (REAL) con.cola().forEach(x => { if (x.tipo === "foto") (o[x.args.p_f.de] = o[x.args.p_f.de] || []).push(x.idCola); }); return o; }
 
@@ -1498,6 +1540,10 @@ function renderTitular(R, t) {
   // El pronóstico y el evento sólo aparecen cuando dicen algo: lluvia a la vista o una contingencia abierta.
   if (pr && !pr.viejo && pr.nivel) hechos.push({ mal: true, ico: ICO_NUBE, txt: "Pronóstico: " + fMm(pr.mm6) + " mm en 6 h desde " + fCuando(pr.t6, t) });
   const ofi = ahora ? L.pronosticoOficial(OFICIAL, t) : null;
+  // Alerta de AEMSA de hoy (12/12/2026, pedido del jefe de César): en rojo/ámbar sólo si incluye la zona de la colectora.
+  const ala = L.alertaAemsa(ALERTAS, Date.now()), alh = ahora && ala && ala.hoy && ala.hoy.nivel ? ala.hoy : null;
+  if (alh) hechos.push({ mal: alh.afecta, ico: ICO_NUBE, txt: "Alerta " + alh.nivel + " de AEMSA para hoy" + (alh.por ? " por " + alh.por : "") +
+    (alh.afecta ? ", incluye la zona de la colectora" : ", en otra zona de la provincia") });
   if (ofi && ofi.aviso) hechos.push({ mal: true, ico: ICO_NUBE, txt: "Contingencias: " + (ofi.aviso.lluvia ? "tormentas " : "alerta ") + ofi.aviso.cuando });
   if (enEvento) hechos.push({ ico: ICO_EVENTO, txt: "Evento abierto desde el " + fDiaHora(S.evento.inicio) });
 
@@ -1549,6 +1595,9 @@ function renderTitular(R, t) {
     pend.push({ e: "atencion", txt: (viejas.length === R.length ? "Pedir una ronda nueva: la última es de las " + hd(tUlt) + " (" + fEdad((t - tUlt) / 60000) + ")." : "Pedir medición de " + lista(viejas.map(nom)) + ": no tiene" + (viejas.length > 1 ? "n" : "") + " medición reciente.") +
       (todoNormal && eventoAbierto(t) ? " Marcaba niveles normales: si la contingencia terminó, DIRCAS cierra el evento." : "") });
   }
+  if (alh && alh.afecta) pend.push({ e: alh.nivel === "roja" ? "critico" : "atencion", txt: "AEMSA dio alerta " + alh.nivel + (alh.por ? " por " + alh.por : "") +
+    " para hoy en la zona de la colectora" + (alh.mm ? " (estima entre " + alh.mm[0] + " y " + alh.mm[1] + " mm de lluvia)" : "") +
+    ". Conviene tener lista una ronda de medición y seguir midiendo mientras dure." });
   // Lluvia pronosticada: anticipar una ronda antes de que empiece.
   if (pr && !pr.viejo && pr.nivel) pend.push({ e: "atencion", txt: (pr.nivel === 2 ? "Lluvia fuerte pronosticada: " : "Lluvia posible: ") + fMm(pr.mm6) + " mm en 6 h" +
     (pr.mm24 > pr.mm6 ? " y " + fMm(pr.mm24) + " en 24 h" : "") + " desde " + fCuando(pr.t6, t) + " (cerca de " + pr.punto + (pr.prob != null ? ", " + pr.prob + " % de probabilidad" : "") + "). " +
@@ -2094,7 +2143,7 @@ $("#bajar-planilla").addEventListener("click", ev => {
 function renderVer() {
   const t = T(), R = resumenes(t);
   if (est.sel == null) est.sel = R.slice().sort((a, b) => L.GRAVEDAD[b.estado] - L.GRAVEDAD[a.estado] || (a.margenCm ?? 1e9) - (b.margenCm ?? 1e9))[0].boca.br;
-  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderPronostico(t); renderModelo(R, t); renderLluvia(); renderNovedades(t); renderPlanilla();
+  renderTitular(R, t); renderMomentos(); renderEsquema(R, t); renderFicha(R, t); renderMapa(R); renderPronostico(t); renderModelo(R, t); renderLluvia(); renderAlertas(); renderNovedades(t); renderPlanilla();
 }
 
 /* ---------- Lluvia de AEMSA en el evento (sólo si la base tiene lecturas) ---------- */
@@ -2245,6 +2294,23 @@ function renderLluvia() {
   $("#lluvia-tabla").innerHTML = '<table><thead><tr><th scope="col">Estación</th><th scope="col" class="n">Distancia a las bocas</th><th scope="col">Llueve ahora</th><th scope="col" class="n">Lluvia en 24 h</th><th scope="col">Lluvia más fuerte (24 h)</th></tr></thead><tbody>' +
     R.map(r => "<tr><td>" + esc(r.est) + (LUGAR_EST[r.est] ? '<br><small class="nota">' + esc(LUGAR_EST[r.est]) + "</small>" : "") + '</td><td class="n">' + (pos[r.est] != null ? fDist(pos[r.est]) : "–") +
       "</td><td>" + ahoraCelda(r) + '</td><td class="n">' + mmCelda(r) + "</td><td>" + fuerte(r) + "</td></tr>").join("") + "</tbody></table>";
+}
+// Alertas de tormenta y viento de AEMSA, últimos 7 días (base/11_alertas_aemsa.sql). Hoy, abierto.
+const DIAS_LARGOS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+function renderAlertas() {
+  const caja = $("#c-alertas"), al = L.alertaAemsa(ALERTAS, Date.now());
+  if (!al) { caja.hidden = true; return; }
+  caja.hidden = false;
+  const hoy = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), ayer = new Date(Date.now() - 27 * 3600000).toISOString().slice(0, 10);
+  const nombre = f => f === hoy ? "Hoy" : f === ayer ? "Ayer" : (d => DIAS_LARGOS[d.getUTCDay()].replace(/^./, c => c.toUpperCase()) + " " + f.slice(8, 10) + "/" + f.slice(5, 7))(new Date(f + "T12:00:00Z"));
+  $("#alertas-lista").innerHTML = al.dias.map(d => {
+    const pil = d.nivel ? '<span class="al al-' + d.nivel + '">Alerta ' + d.nivel + "</span>" : '<span class="al al-sin">Sin alerta</span>';
+    const zona = d.nivel ? (d.afecta ? ' · <span class="al-zona">incluye la zona de la colectora</span>' : " · en otra zona de la provincia") : "";
+    const mm = d.nivel && d.mm ? '<br><small class="nota">Lluvia estimada: entre ' + d.mm[0] + " y " + d.mm[1] + " mm</small>" : "";
+    return "<li><details" + (d.hoy ? " open" : "") + "><summary>" + pil + "<b>" + nombre(d.fecha) + "</b>" + zona + mm + "</summary>" +
+      (d.frase ? "<p><b>" + esc(d.frase) + "</b></p>" : "") + '<p class="nota">' + esc(d.texto) + "</p>" +
+      (d.areas.length ? '<p class="nota">Departamentos afectados: ' + esc(d.areas.join(", ")) + ".</p>" : "") + "</details></li>";
+  }).join("");
 }
 function seleccionar(br, irAFicha) {
   est.sel = br; const R = resumenes(T()); renderEsquema(R, T()); renderFicha(R, T()); renderMapa(R);

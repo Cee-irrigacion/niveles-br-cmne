@@ -35,6 +35,7 @@ jobs:
             conexion.json
             herramientas/pronostico.mjs
             herramientas/contingencias.mjs
+            herramientas/alertas_aemsa.mjs
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@v5
@@ -51,3 +52,11 @@ jobs:
         env:
           CLAVE: ${{ secrets.CLAVE_SENSOR_PRONOSTICO || secrets.CLAVE_SENSOR_LLUVIA }}
         run: node herramientas/contingencias.mjs pronostico
+
+      # Alertas de tormenta y viento de AEMSA (base/11_alertas_aemsa.sql). Son datos de AEMSA: como la lluvia de sus
+      # estaciones, sólo con la variable AEMSA_AUTORIZADO = si.
+      - name: Leer las alertas de tormenta de AEMSA y guardarlas
+        if: always() && vars.AEMSA_AUTORIZADO == 'si'
+        env:
+          CLAVE: ${{ secrets.CLAVE_SENSOR_PRONOSTICO || secrets.CLAVE_SENSOR_LLUVIA }}
+        run: node herramientas/alertas_aemsa.mjs

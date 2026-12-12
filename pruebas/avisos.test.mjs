@@ -11,7 +11,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec("create role anon nologin; create role authenticated nologin;");
-for (const f of ["01_esquema", "02_capas", "03_fotos", "04_lluvia", "05_pronostico", "06_modelo", "07_contingencias", "08_foto_novedad", "09_avisos", "10_cargada_tarde"])
+for (const f of ["01_esquema", "02_capas", "03_fotos", "04_lluvia", "05_pronostico", "06_modelo", "07_contingencias", "08_foto_novedad", "09_avisos", "10_cargada_tarde", "11_alertas_aemsa"])
   await db.exec(fs.readFileSync(path.join(RAIZ, "base", f + ".sql"), "utf8"));
 // Se puede correr de nuevo sin romper nada.
 await db.exec(fs.readFileSync(path.join(RAIZ, "base", "09_avisos.sql"), "utf8"));

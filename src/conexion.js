@@ -94,6 +94,9 @@
         try { datos.lluvia = await rpc("app_lluvia", { p_clave: s.clave, p_desde: new Date(h - 25 * 3600000).toISOString(), p_hasta: new Date(h).toISOString() }); }
         catch (e) { if (e.red) throw e; datos.lluvia = null; }
         datos.lluviaAhora = datos.lluvia;
+        // Alertas de tormenta y viento de AEMSA (base/11_alertas_aemsa.sql): opcional.
+        try { datos.alertas = await rpc("app_alertas_aemsa", { p_clave: s.clave }); }
+        catch (e) { if (e.red) throw e; datos.alertas = null; }
         // Pronóstico de lluvia de Open-Meteo (base/05_pronostico.sql): opcional.
         try { datos.pronostico = await rpc("app_pronostico", { p_clave: s.clave }); }
         catch (e) { if (e.red) throw e; datos.pronostico = null; }
